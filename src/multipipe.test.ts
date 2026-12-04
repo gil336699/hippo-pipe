@@ -54,9 +54,16 @@ describe('MultiPipe as Rhino builds it', () => {
     exact('veto-first')
     exact('veto-sides')
   })
-  it('joins a mouth to its ring of the same count at the least total angle, as Rhino does', () => {
+  it('joins rings of the same count at the least total distance between joined points, as Rhino does', () => {
     exact('band-turn')
     exact('band-turn2')
+    // A ring about 45° off a node's mouth, between two nodes: least total angle takes the next turn.
+    exact('turn-distance')
+    exact('turn-distance2')
+  })
+  it('joins a mouth to a ring of fewer points as Rhino does: matched in order at the least angle, the leftover to its nearer neighbour, a last band measured from ring point m/2', () => {
+    exact('last-seam')
+    exact('last-seam2')
   })
   it('keeps a side point next to a fused corner as Rhino does, only when that corner’s face runs clockwise in the veins’ order', () => {
     exact('split-fused-order')

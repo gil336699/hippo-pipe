@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Rings of the same count are joined at the turn Rhino takes.** A band joins two rings (or a mouth and a ring) point
+  to point; its turn was the one with the least total angle round the tube, which Rhino's agrees with almost everywhere
+  but not where a ring sits about 45° off a node's mouth, as some do on tubes between two nodes. Now the turn with the
+  least total distance between the points it joins: in the 49 grown networks every one of Rhino's 90,893 such bands,
+  where 168 were one step round before. Grown networks exact to the face: 4 → 22.
+
+- **A mouth meets a ring of fewer points as Rhino joins them.** The ring's points are matched to as many of the mouth's,
+  in order round the tube, at the least total angle; a mouth point left over joins the nearer of its two neighbours'
+  matches. In a tube's last band (into a node) Rhino measures those angles from the ring's point m/2 without wrapping
+  round, so a point just past it always joins the next ring point. Before, each mouth point joined its nearest ring
+  point, and where that skipped one the triangles were spread evenly. Grown networks' faces 99.878 → 99.894 %, exact
+  networks 22 → 24; random forks, the sweep and the nudged, turned and reordered forks are unchanged.
+
 ## 1.1.0 2026-12-03
 
 - **Close corners stay apart where a pipe would be left too few sides.** A node's hull corners closer than ρ are fused,

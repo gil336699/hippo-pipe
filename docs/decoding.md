@@ -428,3 +428,44 @@ After Round 11. Probes `odd.ts` (each fork's unmatched points, described), `face
   the triangles evenly (Bresenham) from the best-aligned pair gets one right and the other wrong. Best guess: the ring
   keeps the layout of the mouth at the tube's far end (4 corners and 2 side points), and Rhino puts the triangles where
   that mouth's side points fall. Not tried yet.
+
+## Round 13 (2026-12-04): bands, checked face by face
+
+The grown networks had only been scored on points. Scored on faces too (`local/probe/score.ts` now prints both), 34 of
+them had every point but only 4 every face: 99.712 % of 403,563 faces. Probes `face-prof.ts` (which faces differ, by
+what their points are), `eq-turn.ts` / `eq-metric.ts` / `eq-anchor.ts` (equal bands), `uneq-all.ts` / `uneq-fit.ts` /
+`seam.ts` (unequal bands), `eq-start.ts` / `ring-start.ts` / `mouth-start.ts` / `tree-start.ts` (Rhino's own numbering,
+read from its face order), `cut-pieces.ts` + `local/rh/turn` (pieces cut from grown networks, rerun in Rhino) and
+`check-pieces.ts`; hooks in `local/mpx/multipipe-src.ts`: EQLOG, BANDLOG with CUR, TAG, ORIGIN, PHASELOG, UNEQ2.
+
+- **Equal bands turn by least total distance.** Of Rhino's 90,893 bands of equal counts in the grown networks, least
+  total angle (Round 12) got all but 168: mouth to mouth 50, mouth to ring 39, ring to mouth 44, ring to ring 35. In each
+  the ring sits about 45° off a node's mouth (a tube between two nodes whose phase pair sets the ring between them), so
+  two turns tie in angle. Least total distance between joined points gets all 90,893; least squared distance, squared
+  angle, worst angle, the distance seen along the tube and cos all miss some. Anchoring the turn on the phase pair, or
+  ring k to ring k, is far worse (a ring at a bend restarts along the bend). Fixtures `turn-distance` (bean200),
+  `turn-distance2` (organ200): tubes cut with their two nodes' first segments, rerun in Rhino, exact; the test fails
+  with the angle cost.
+- **Unequal bands: matched, then the leftovers.** 1,145 bands of 5 or 6 mouth points to 4 ring points (the grown networks,
+  and the tree across the sweep). Rhino lists each band's triangles first, then its quads (all 761 read in the grown
+  networks), and the ring's points are matched to as many mouth points, in order, at the least total angle: those pairs
+  are in Rhino's join in 1,143 of 1,145 (least total distance: 778; greedy closest pairs: 747 of the 751 5/4 bands). A mouth point left
+  over joins one of its two neighbours' ring points, the nearer in angle in 687 of 747 (nearer in space, the shorter
+  diagonal, smaller triangle, flatter quad: all worse).
+- **The last band's seam.** In a tube's last band (ring into the end node's mouth) a leftover between our ring points 2
+  and 3 always joins 3 (51 of 51, nearer or not). Rhino measures angles there from its ring's first point without
+  wrapping, that point counting as a full turn: a point just past it is nearly a turn away from it. Rhino's ring starts
+  (read from where its walk of a ring-to-ring band begins: every equal band is listed as a walk, clockwise, ours
+  anticlockwise) at our point m/2 in 96 % of tubes between two nodes with no tie in the phase pair. With the seam there:
+  5/4 last bands 160 → 181 of 184; with Rhino's measured start, 138 of 141 and 61 of 61 6/4 (the tree's band among
+  them). Fixtures `last-seam` (bean200), `last-seam2` (organ200); the test fails with the seam taken out, the matching by
+  distance, or the leftover to the farther neighbour.
+- Both rules: grown faces 99.712 → 99.894 %, networks exact 4 → 24; random 581, sweep 1,296, nudged 358, turned 100,
+  vein orders 607 unchanged. The 66 faces still wrong on the 34 point-exact networks are all mouth-to-fewer-ring bands.
+- **Still open: the first band's leftover, and Rhino's numbering.** In a first band (a node's mouth into its first ring)
+  the nearer neighbour is right in 529 of 567 5/4 bands; a seam at the ring's start, or at any mouth point matched to a
+  ring point, is worse. Rhino's reference there is probably its mouth's first point, and its mouth numbering comes from
+  its hull: for a pole node it always starts at a pole (random forks, 3,214 mouths read); for a hull node it isn't the
+  first face in any one face order (R004: vein 0 starts at face 0.1.2's corner, vein 2 at 0.2.3's, which would need
+  each before the other). Where the phase pair ties (symmetric nodes, as in the tree) Rhino's ring start is a quarter
+  or half turn from ours and only half of those are another tied pair's; the tree's band needs that start (our point 1).

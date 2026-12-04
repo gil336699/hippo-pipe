@@ -443,49 +443,59 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
       runs.push(!isNode(v) && isNode(run[run.length - 1]) ? run.reverse() : run)
     }
   }
-  // A band from ring a to ring b (b ahead), both anticlockwise round the way along: quads where they match, and the
-  // larger ring's extra points taken up by triangles, spread evenly; b turned to start nearest a's first point.
+  // A band from ring a to ring b (b ahead), both anticlockwise round the way along; last: a tube's last band, from its
+  // last ring into its end node's mouth.
   let triangles = 0
-  const band = (a: number[], b: number[], axis?: { c: V3; t: V3 }) => {
+  const band = (a: number[], b: number[], axis?: { c: V3; t: V3 }, last = false) => {
     const ca = axis?.c ?? centroid(a), cb = axis?.c ?? centroid(b), t = axis?.t ?? unit(sub(cb, ca))
     const az = (i: number, c: V3) => azimuth(t, sub(pt(i), c))
-    const a0 = az(a[0], ca)
-    let s = 0, bd = Infinity
-    b.forEach((x, j) => { const g = Math.abs(Math.atan2(Math.sin(az(x, cb) - a0), Math.cos(az(x, cb) - a0))); if (g < bd) { bd = g; s = j } })
-    // Rings of the same count are joined point to point at the turn that puts the points nearest each other in angle
-    // round the tube taken all together (least total angle), as Rhino joins them; nearest to a's first point alone
-    // misjoins a mouth whose points are unevenly spread, such as one with a side point far out.
-    if (a.length === b.length) {
-      const n = b.length, cost = (r: number) => a.reduce((c, x, k) => { const d = az(b[(r + k) % n], cb) - az(x, ca); return c + Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) }, 0)
-      let bc = Infinity
-      for (let r = 0; r < n; r++) { const c = cost(r); if (c < bc - 1e-12) { bc = c; s = r } }
-    }
-    const B = [...b.slice(s), ...b.slice(0, s)], m = a.length, n = B.length
-    if (m === n) { for (let k = 0; k < m; k++) faces.push([a[k], a[(k + 1) % m], B[(k + 1) % m], B[k]]); return }
-    // Rings of different counts: each point of the larger joins the smaller's point nearest it in angle round the tube;
-    // two in a row on the same point make a triangle.
-    {
-      const aBig = m > n, P = aBig ? a : b, Q = aBig ? b : a, cP = aBig ? ca : cb, cQ = aBig ? cb : ca
-      const qa = Q.map(x => az(x, cQ))
-      const near = P.map(x => { const p = az(x, cP); let best = 0, bd = Infinity; qa.forEach((q, k) => { const g = Math.abs(Math.atan2(Math.sin(q - p), Math.cos(q - p))); if (g < bd) { bd = g; best = k } }); return best })
-      let ok = true, steps = 0
-      for (let i = 0; i < P.length; i++) { const d = (near[(i + 1) % P.length] - near[i] + Q.length) % Q.length; if (d > 1) ok = false; steps += d }
-      if (ok && steps === Q.length) {
-        for (let i = 0; i < P.length; i++) {
-          const i1 = (i + 1) % P.length, k = near[i], k1 = near[i1]
-          if (aBig) { if (k === k1) { faces.push([P[i], P[i1], Q[k]]); triangles++ } else faces.push([P[i], P[i1], Q[k1], Q[k]]) }
-          else if (k === k1) { faces.push([Q[k], P[i1], P[i]]); triangles++ } else faces.push([Q[k], Q[k1], P[i1], P[i]])
-        }
-        return
+    const m = a.length, n = b.length
+    // Rings of the same count are joined point to point at the turn with the least total distance between the points it
+    // joins, as Rhino joins them. Least total angle round the tube (Round 12) agrees almost everywhere but picks another
+    // turn where a ring sits about 45° off a node's mouth, as some do between two nodes.
+    if (m === n) {
+      let s = 0, bc = Infinity
+      for (let r = 0; r < n; r++) {
+        const c = a.reduce((acc, x, k) => acc + len(sub(pt(x), pt(b[(r + k) % n]))), 0)
+        if (c < bc - 1e-12) { bc = c; s = r }
       }
+      for (let k = 0; k < m; k++) faces.push([a[k], a[(k + 1) % m], b[(s + k + 1) % n], b[(s + k) % n]])
+      return
     }
-    const big = Math.max(m, n), small = Math.min(m, n), extra = big - small
-    let i = 0, j = 0
-    for (let q = 0; q < big; q++) {
-      const tri = Math.floor(((q + 1) * extra) / big) > Math.floor((q * extra) / big)
-      if (tri && m > n) { faces.push([a[i % m], a[(i + 1) % m], B[j % n]]); i++; triangles++ }
-      else if (tri) { faces.push([a[i % m], B[(j + 1) % n], B[j % n]]); j++; triangles++ }
-      else { faces.push([a[i % m], a[(i + 1) % m], B[(j + 1) % n], B[j % n]]); i++; j++ }
+    // Rings of different counts, as Rhino joins them: the smaller's points matched to as many of the larger's, in order
+    // round the tube, at the least total angle; each point left over joins the nearer, in angle, of its two neighbours'
+    // matches, and two in a row on one point make a triangle. In a tube's last band the angles are measured from the
+    // ring's point m/2, which counts as a full turn round (not wrapped): a point just past it always joins the next.
+    const aBig = m > n, P = aBig ? a : b, Q = aBig ? b : a, cP = aBig ? ca : cb, cQ = aBig ? cb : ca
+    const N = P.length, M = Q.length, pa = P.map(x => az(x, cP)), qa = Q.map(x => az(x, cQ))
+    const ang = (i: number, k: number) => Math.abs(Math.atan2(Math.sin(qa[k] - pa[i]), Math.cos(qa[k] - pa[i])))
+    let best: number[] = [], bc = Infinity
+    for (let s0 = 0; s0 < N; s0++) {
+      const pick = (k: number, from: number, cur: number[]) => {
+        if (k === M) { const c = cur.reduce((acc, i, kk) => acc + ang(i, kk), 0); if (c < bc - 1e-12) { bc = c; best = [...cur] } return }
+        for (let i = from; i < s0 + N - (M - 1 - k); i++) { cur.push(i % N); pick(k + 1, i + 1, cur); cur.pop() }
+      }
+      pick(1, s0 + 1, [s0])
+    }
+    const match = new Array<number>(N).fill(-1)
+    best.forEach((i, k) => (match[i] = k))
+    let gap = ang
+    if (last && !aBig) {
+      const ref = Math.floor(M / 2), tau = 2 * Math.PI, from = (x: number) => (((x - qa[ref]) % tau) + tau) % tau
+      const up = pa.map(from), uq = qa.map((x, k) => (k === ref ? tau : from(x)))
+      gap = (i, k) => Math.abs(up[i] - uq[k])
+    }
+    const near = match.map((k, i) => {
+      if (k >= 0) return k
+      let p = (i - 1 + N) % N, q = (i + 1) % N
+      while (match[p] < 0) p = (p - 1 + N) % N
+      while (match[q] < 0) q = (q + 1) % N
+      return gap(i, match[p]) <= gap(i, match[q]) ? match[p] : match[q]
+    })
+    for (let i = 0; i < N; i++) {
+      const i1 = (i + 1) % N, k = near[i], k1 = near[i1]
+      if (aBig) { if (k === k1) { faces.push([P[i], P[i1], Q[k]]); triangles++ } else faces.push([P[i], P[i1], Q[k1], Q[k]]) }
+      else if (k === k1) { faces.push([Q[k], P[i1], P[i]]); triangles++ } else faces.push([Q[k], Q[k1], P[i1], P[i]])
     }
   }
   const centroid = (ring: number[]): V3 => { const c: V3 = [0, 0, 0]; for (const i of ring) for (let q = 0; q < 3; q++) c[q] += pt(i)[q] / ring.length; return c }
@@ -666,7 +676,7 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
     seq.push(...rings)
     if (mB) seq.push([...mB].reverse())
     // A mouth's band is measured round its node's own vein.
-    for (let q = 0; q + 1 < seq.length; q++) band(seq[q], seq[q + 1], mA && q === 0 ? axes[0] : mB && q === seq.length - 2 ? { c: X[v1], t: axes[axes.length - 1].t } : undefined)
+    for (let q = 0; q + 1 < seq.length; q++) band(seq[q], seq[q + 1], mA && q === 0 ? axes[0] : mB && q === seq.length - 2 ? { c: X[v1], t: axes[axes.length - 1].t } : undefined, q > 0 && !!mB && q === seq.length - 2)
     // Tips.
     for (const [isTip, rg, tip, out] of [[!mA, rings[0], X[v0], -1], [!mB, rings[rings.length - 1], X[v1], 1]] as const) {
       if (!isTip || !rg || caps === 'none') continue
