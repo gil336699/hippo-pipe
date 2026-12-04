@@ -469,3 +469,28 @@ read from its face order), `cut-pieces.ts` + `local/rh/turn` (pieces cut from gr
   first face in any one face order (R004: vein 0 starts at face 0.1.2's corner, vein 2 at 0.2.3's, which would need
   each before the other). Where the phase pair ties (symmetric nodes, as in the tree) Rhino's ring start is a quarter
   or half turn from ours and only half of those are another tied pair's; the tree's band needs that start (our point 1).
+
+## Round 14 (2026-12-04): Rhino's own mouth numbering
+
+Rhino lists every equal band as a walk round the tube, so the first face of a vein's mouth-to-ring band shows where
+Rhino's mouth starts (and that it goes clockwise round the vein's way out, ours anticlockwise). Read for all 3,214 mouths
+of the 600 random forks (`local/probe/mouth-start.ts`, `local/py/mouthedge.py`, `mouthrule.py`, `polestart.py`):
+
+- **Hull and lune mouths start at the edge to the vein's lowest-numbered neighbour w** (2,702 of 2,702 hull mouths,
+  207 of 207 lunes). With lo, hi that edge's ends, and C1 the corner of the hull face holding the directed edge lo→hi
+  (faces anticlockwise round their outward normal), C2 the other face's: the vein lo starts at C1 (even where the edge
+  takes a side point, which comes next); the vein hi starts at the edge's side point if it takes one, else at C1 if
+  the side point (placed from the corners before fusing) lies within ρ of C1's corner before fusing, else at C2. A
+  fused corner holding both faces is the start itself. As if the side point that fails to stand falls into C1 when it
+  can, else C2. In the trial copy as `rhinoStarts` (`local/mpx/multipipe-src.ts`).
+- **Pole nodes (3 veins) start at a pole**, the same pole for all three veins (100 of 100 nodes), but which pole follows
+  nothing tried: our normal's sign, (D1−D0)×(D2−D0), D0×D1 and the other pairs, the side the tips lean to, world axes,
+  a plane fitted to the tips (Jacobi), each 43–57 %. Flat nodes untested (5 mouths).
+- Planes round the vein (openNURBS' `PerpendicularTo`, ours, world axes projected), with the start the least or most
+  angle: about one in four, chance.
+- **What it doesn't settle.** A first band's leftover (the 38 5/4 and 15 6/4 first bands still wrong) isn't measured
+  from the mouth's start: seams there, either way round, score below the plain nearer neighbour (189 against 202, 293
+  against 316). Rhino's ring start isn't the ring point joined to the mouth's start (85 + 18 of 361, chance), and walks
+  from the ring's start are far worse (148–185 of 335). Where the phase pair ties, Rhino's ring start comes from no
+  tied pair in 501 of 2-way ties, and an exact least angle (no 1e-4 tolerance) is worse; nearly all tied tubes have a
+  pole node at one end (1,507 of 1,990 at both), so the tree's band waits on the pole choice too.
