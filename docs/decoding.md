@@ -393,3 +393,30 @@ nudged at random, hull unchanged), `local/rh/rot/rot.py` (four forks turned whol
   faces or counts different in 7 (R077, R309, R456, R509, R538, R552, R553); most points off in 8 (R125, R162, R241,
   R266, R333, R427, R547, R554). From earlier rounds: the sweep tree's band, the Surface preset's loops and node points,
   two near-flat cones.
+
+## Round 12 (2026-12-03): the rest of the random forks
+
+After Round 11. Probes `odd.ts` (each fork's unmatched points, described), `facediff.ts` (the faces that differ),
+`score-reach.ts` / `left.ts` (the cap lifted), `unveto.ts` (letting the veto's refusals through), `jit2-make.ts` /
+`jit2-an.ts` (Rhino: `local/rh/jit2`, 244 nodes nudged round R162, R427, R547, R268); trial copy
+`local/mpx/multipipe-src.ts` (src with hooks REACH, BAND, UNVETO, VLOG, SIDEV).
+
+- **A mouth joined to a ring of its own count** at the turn that puts the points nearest in angle all together (least
+  total angle); ours took the ring point nearest the mouth's first point. Seven random forks had every point right and
+  five or six faces wrong, all the band between a 5- or 6-point mouth (a side point far out) and its first ring, one
+  step round. Least total angle, least squared angle, least total or squared distance and least worst angle all fix
+  the seven and agree on every set (random, sweep, grown, nudged, turned, vein orders), so the simplest is kept.
+  Random 574 → 581; nudged 355 → 358. Fixtures `band-turn` (R456), `band-turn2` (R538); the test fails with the old
+  turn or the worst one.
+- **The 8 ρ cap, measured:** 10 random forks have two veins 0.7° to 12° apart, and Rhino's seam between them lies 9 to
+  85 ρ out (R056 85 ρ, R470 49 ρ, R125 33 ρ). With no cap, 7 of them come out exact (581 → 588); the other 3 (veins
+  under 4° apart) have the seam past the strut's tip, and Rhino builds their tube some other way. So "Rhino reaches
+  7.6 ρ at most" held for the sweep and the grown networks, not for these random forks.
+- **First fusions that leave a mouth 3 points:** Rhino makes R162's, R427's and R547's (each exact with that one
+  refusal let through) and refuses R268's. Nudged copies flip both ways (made / refused: R162 16 / 44, R427 30 / 21,
+  R547 11 / 49, R268 0 / 46), so it's geometry, not order; no single measure tried passes 91 % (the angle between the
+  pair's veins, the merged corner's height on the 3-point vein), and counting side points any other way is worse
+  (now-corners: 546, side points placed from fused corners: 474).
+- **Left (19 random forks):** the cap's 10; the three first fusions; R241, R266, R333, R554 (most points off; R266 and
+  R554 have a fill point Rhino places off our side-point formula, Round 8); R526 (a near-flat cone, points 0.0001 to
+  0.0004 off).

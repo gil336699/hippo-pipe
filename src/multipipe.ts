@@ -452,6 +452,14 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
     const a0 = az(a[0], ca)
     let s = 0, bd = Infinity
     b.forEach((x, j) => { const g = Math.abs(Math.atan2(Math.sin(az(x, cb) - a0), Math.cos(az(x, cb) - a0))); if (g < bd) { bd = g; s = j } })
+    // Rings of the same count are joined point to point at the turn that puts the points nearest each other in angle
+    // round the tube taken all together (least total angle), as Rhino joins them; nearest to a's first point alone
+    // misjoins a mouth whose points are unevenly spread, such as one with a side point far out.
+    if (a.length === b.length) {
+      const n = b.length, cost = (r: number) => a.reduce((c, x, k) => { const d = az(b[(r + k) % n], cb) - az(x, ca); return c + Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) }, 0)
+      let bc = Infinity
+      for (let r = 0; r < n; r++) { const c = cost(r); if (c < bc - 1e-12) { bc = c; s = r } }
+    }
     const B = [...b.slice(s), ...b.slice(0, s)], m = a.length, n = B.length
     if (m === n) { for (let k = 0; k < m; k++) faces.push([a[k], a[(k + 1) % m], B[(k + 1) % m], B[k]]); return }
     // Rings of different counts: each point of the larger joins the smaller's point nearest it in angle round the tube;

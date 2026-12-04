@@ -60,16 +60,16 @@ Against Rhino 9's MultiPipe, to 0.0001 mm, every point and face:
 | --- | --- |
 | Sweep: 10 networks × NodeSize 0.5, 1 × EndOffset 0–2 × StrutSize 0.5–1.5 × Segment 0, 2 × Caps | 1,296 of 1,440 |
 | Random forks of 3 veins / of 3 tapered veins | 100 of 100 / 44 of 44 |
-| Random forks of 4 to 8 veins | 474 of 500 |
-| Forks near the hardest of those: nudged at random / turned whole / in 24 vein orders | 355 of 366 / 100 of 100 / 607 of 720 |
+| Random forks of 4 to 8 veins | 481 of 500 (7 more with no 8 ρ cap) |
+| Forks near the hardest of those: nudged at random / turned whole / in 24 vein orders | 358 of 366 / 100 of 100 / 607 of 720 |
 | CubeFit: tees at every angle and CubeFit, corners, bends, 3D tees | 125 of 125 |
 | Loops: three node shapes, seven EndOffsets, struts stepped | 7,192 of 7,224 (the rest exact ties) |
 | An attractor lattice, decoded from a Grasshopper picture | 7 of 7 |
 | 49 grown vein networks (Vessel Studio 3D's presets, 100 to 600 attractors) | 99.98 % of points; 34 networks every point |
 
-The smooth surface passes each control point where Rhino's SubD does, to 0.000001 mm. What still differs, and how every rule was found, is in [docs/decoding.md](docs/decoding.md): 26 random forks (one point off in 11, the same points joined differently in 7), a few first fusions Rhino makes where a mouth keeps only 3 points, one band in a test tree, a few loops next to a bend, and two near-flat cones off by 0.00014 mm.
+The smooth surface passes each control point where Rhino's SubD does, to 0.000001 mm. What still differs, and how every rule was found, is in [docs/decoding.md](docs/decoding.md): 8 random forks with veins 19° or more apart (three of them first fusions Rhino makes where a mouth keeps only 3 points), 3 where Rhino's seam between two veins under 4° apart lies past the strut's tip, one band in a test tree, a few loops next to a bend, and two near-flat cones off by 0.00014 mm.
 
-One deliberate difference: a node's points stay within 8 ρ of it (ρ = 1.5 × the radius). Rhino's own reach 7.6 ρ at most in every case tested, so this changes none of them, and stops the spikes two veins leaving almost side by side would throw (28 ρ at 4°).
+One deliberate difference: a node's points stay within 8 ρ of it (ρ = 1.5 × the radius). It stops the spikes two veins leaving almost side by side throw: Rhino's own seam reaches 9 to 85 ρ in 10 of the 600 random forks (veins 0.7° to 12° apart; 85 ρ is 64 times the radius, far past the strut's own end), and 7.6 ρ at most in every other case tested.
 
 ## Develop
 

@@ -54,6 +54,10 @@ describe('MultiPipe as Rhino builds it', () => {
     exact('veto-first')
     exact('veto-sides')
   })
+  it('joins a mouth to its ring of the same count at the least total angle, as Rhino does', () => {
+    exact('band-turn')
+    exact('band-turn2')
+  })
   it('keeps a side point next to a fused corner as Rhino does, only when that corner’s face runs clockwise in the veins’ order', () => {
     exact('split-fused-order')
     exact('split-fused-out')
