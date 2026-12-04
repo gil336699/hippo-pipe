@@ -354,3 +354,42 @@ role; trace copy `mpx9/`), `treecmp.ts`, `phaselog.ts`, `phase3.ts`, `cut-middle
   the test fails with the rule undone.
 - **Still open:** Surface preset's 19 node points (< 0.01 off), the 4 far-end loops, ~60 random forks (pairs closer
   than ρ that Rhino keeps apart), the sweep tree's one band, two near-flat cones.
+
+## Round 11 (2026-12-03): when Rhino keeps close corners apart
+
+In hippo-pipe (after v1.0.0). Rhino's data copied out of the old scratchpads into `local/data` (211 MB, gitignored). Probes
+in `local/probe`: `score.ts` (random, sweep and grown sets in one run, 6 s; `MP=` runs a trial copy), `keep.ts` (which
+of our fusions, left out, give Rhino's net), `nodes.ts`, `keep-perm.ts`, `walk-perm.ts`, `jitter-make.ts` /
+`jitter-an.ts`, `rot-make.ts`, `score-extra.ts`, `pick-veto.ts`; trial copy `local/mpx` (hooks FLOG, SKIP, NODES,
+VETO, VMIN, VFIRST, SIDELOG); Python in `local/py`. Rhino: `local/rh/jitter/jitter.py` (366 nodes: six forks, each vein
+nudged at random, hull unchanged), `local/rh/rot/rot.py` (four forks turned whole, 25 ways).
+
+- **The rule:** a fusion takes a corner from both its edge's veins, and **Rhino keeps the two corners apart, however
+  close, when either vein's mouth would be left with fewer than 4 points**: its corners plus the sides round it that
+  would take their point (by the split rule, judged as the corners would stand after the fusion). Piker's "turn it into
+  pipes with similar numbers of sides". In order: our walk; at each edge closer than ρ, count both mouths as they would
+  be; fuse only if both keep 4 or more.
+- **How it was found:** leaving out one or two of our fusions gave Rhino's net exactly for 38 of the 61 forks we
+  missed (41 fusions; one at 0.138 ρ, so no distance rule). Moving each to the end of the walk didn't help (36 still
+  fuse), nor did the link condition, folds, concave mouths, mouth size alone, or any single measure (best AUC 0.75).
+  The vein-order set showed the pairs compete: R105 fuses (1,4) or (1,2), whichever the walk reaches first, in all 24
+  orders. Nudged copies of six such forks flipped Rhino's choice with the hull unchanged (R105: 40 kept, 20 fused);
+  turning a fork whole never did (100/100 the same), so nothing depends on the world frame. Grouped by which edges pass
+  the split test, every group was pure (R075: kept 30/30 without a point on (3,4), fused 12/12 with one), and counting
+  corners plus side points split them all: every kept fusion would leave a mouth 3 points; 9 of 1,339 fused ones did
+  too on the plain split test, which the fused-corner case of the split rule explains.
+- **Score:** random forks 539 → 574/600 (5: 108/112, 6: 83/88, 7: 95/101, 8: 85/95), 37 fixed, none broken. Jittered
+  366: 209 → 355; turned 100: 0 → 100; vein orders 720: 363 → 607. Sweep 1296/1440 unchanged. Grown 99.977 → 99.976 %
+  (34 of 49 networks exact, from 36): bean200 (both copies) loses 2 points, a 5-vein node's first fusion that Rhino
+  makes though a mouth keeps 3 points. Fixtures `veto-mouth` (R105), `veto-isolated` (R515), `veto-first` (R268),
+  `veto-sides` (R009); six mutations (no veto, corners only, the plain split test, a threshold of 3 or of 5, one vein
+  only) each fail the test.
+- **Tried:** sparing a node's first fusion from the count: random 576, grown back to 36, but vein orders 588 (Rhino
+  refuses a first fusion in 20 of the 24 cases where that decides the match: R268, and R075 and R505 in their orders).
+  The 4 it makes (R162, R427, R547, bean200's node) don't separate from the 20 by distance, counts, which vein drops to
+  3, or the edge's place in the walk.
+- **Still open, random forks (26):** none is fixed by leaving out fusions. One point off in 11 (R014, R042, R043, R050,
+  R051, R056, R135, R449, R470, R526, R596: likely one side point placed or chosen differently); every point right but
+  faces or counts different in 7 (R077, R309, R456, R509, R538, R552, R553); most points off in 8 (R125, R162, R241,
+  R266, R333, R427, R547, R554). From earlier rounds: the sweep tree's band, the Surface preset's loops and node points,
+  two near-flat cones.

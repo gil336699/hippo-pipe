@@ -142,6 +142,20 @@ function hullNode(D: V3[], rho: number, fuse = true): Node {
     const a = Math.min(...f.map(i => angle(n, D[i])))
     return add([0, 0, 0], n, capped(rho, Math.sin(a)))
   })
+  // Whether the side between veins i and j (their edge's faces fA, fB) takes its point: when the point lies more than ρ
+  // from both its corners as they were before fusing (any nearer and its edge to that corner would be short, and Rhino
+  // leaves it out). A corner that fused still lets the point stand if the point clears the fused corner too and that
+  // corner's hull face, its veins in their given order, starts at the vein off this side and runs clockwise seen from
+  // outside (Rhino's result there depends on the order; hull() keeps a face's smallest vein first, and turns it
+  // anticlockwise by swapping the other two). corner(f): face f's corner as it is now, and whether it fused.
+  const stands = (i: number, j: number, fA: number, fB: number, corner: (f: number) => { p: V3; fused: boolean }) => {
+    const p = sidePoint(D[i], D[j], base[fA], base[fB], rho)
+    return [fA, fB].every(f => {
+      if (len(sub(p, base[f])) > rho) return true
+      const F = faces[f].f, t = F.find(v => v !== i && v !== j), c = corner(f)
+      return c.fused && len(sub(p, c.p)) > rho && F[0] === t && F[1] > F[2]
+    })
+  }
   // Fusing, as Rhino does it: vein by vein in their given order, round each vein clockwise (seen from outside) from its
   // first-listed neighbour, each hull edge to a later vein once (an edge placed round the vein by the middle of its two
   // corners). The edge's two faces' corners, as fused so far, are fused at their midpoint when closer than ρ: a corner
@@ -150,6 +164,19 @@ function hullNode(D: V3[], rho: number, fuse = true): Node {
   if (fuse) {
     const byEdge = new Map<string, number[]>()
     faces.forEach(({ f }, q) => { for (let t = 0; t < 3; t++) { const i = f[t], j = f[(t + 1) % 3], key = i < j ? `${i},${j}` : `${j},${i}`; (byEdge.get(key) ?? byEdge.set(key, []).get(key)!).push(q) } })
+    // A vein's mouth after fusing clusters a and b: its corners, and the sides round it that would take their point.
+    const pointsAfter = (v: number, a: number, b: number) => {
+      const of = new Map<number, number>()
+      cl.forEach((c, q) => c.faces.forEach(f => of.set(f, q === b ? a : q)))
+      const mid: V3 = [(cl[a].p[0] + cl[b].p[0]) / 2, (cl[a].p[1] + cl[b].p[1]) / 2, (cl[a].p[2] + cl[b].p[2]) / 2]
+      const corner = (f: number) => { const q = of.get(f)!; return q === a ? { p: mid, fused: true } : { p: cl[q].p, fused: cl[q].faces.length > 1 } }
+      let points = new Set(faces.flatMap(({ f }, q) => (f.includes(v) ? [of.get(q)!] : []))).size
+      for (const [key, fs] of byEdge) {
+        const [i, j] = key.split(',').map(Number)
+        if ((i === v || j === v) && fs.length === 2 && of.get(fs[0]) !== of.get(fs[1]) && stands(i, j, fs[0], fs[1], corner)) points++
+      }
+      return points
+    }
     const keys: string[] = [], tau = 2 * Math.PI
     for (let v = 0; v < k; v++) {
       const nbs: { w: number; az: number }[] = []
@@ -167,6 +194,11 @@ function hullNode(D: V3[], rho: number, fuse = true): Node {
       if (fs.length !== 2) continue
       const a = cl.findIndex(c => c.faces.includes(fs[0])), b = cl.findIndex(c => c.faces.includes(fs[1]))
       if (a === b || len(sub(cl[a].p, cl[b].p)) >= rho) continue
+      // Fusing takes a corner from both the edge's veins. Rhino keeps the two apart, however close, when either vein's
+      // mouth would be left with fewer than 4 points ("pipes with similar numbers of sides"), so which of two such
+      // fusions round a vein it makes depends on the walk: the first comes first.
+      const [i, j] = key.split(',').map(Number)
+      if (Math.min(pointsAfter(i, a, b), pointsAfter(j, a, b)) < 4) continue
       const lo = Math.min(a, b), hi = Math.max(a, b)
       cl[lo] = { s: new Set([...cl[a].s, ...cl[b].s]), p: [(cl[a].p[0] + cl[b].p[0]) / 2, (cl[a].p[1] + cl[b].p[1]) / 2, (cl[a].p[2] + cl[b].p[2]) / 2], faces: [...cl[a].faces, ...cl[b].faces] }
       cl.splice(hi, 1)
@@ -224,19 +256,8 @@ function hullNode(D: V3[], rho: number, fuse = true): Node {
       side.gap.set(i, g)
     }
   }
-  // A side takes its point when the point lies more than ρ from both its corners as they were before fusing: any
-  // nearer and its edge to that corner would be short, and Rhino leaves it out. A corner that fused still lets the
-  // point stand if the point clears the fused corner too and that corner's hull face, its veins in their given order,
-  // starts at the vein off this side and runs clockwise seen from outside (Rhino's result there depends on the order;
-  // hull() keeps a face's smallest vein first, and turns it anticlockwise by swapping the other two).
-  const clears = (s: Side) => {
-    const p = sidePoint(D[s.i], D[s.j], s.A0, s.B0, rho)
-    return ([[s.fA, s.A0, s.A], [s.fB, s.B0, s.B]] as const).every(([f, X0, X]) => {
-      if (len(sub(p, X0)) > rho) return true
-      const F = faces[f].f, t = F.find(v => v !== s.i && v !== s.j)
-      return cl[clusterOf.get(f)!].faces.length > 1 && len(sub(p, X)) > rho && F[0] === t && F[1] > F[2]
-    })
-  }
+  // Each side takes its point as stands() says, its corners as fusing left them.
+  const clears = (s: Side) => stands(s.i, s.j, s.fA, s.fB, f => { const c = clusterOf.get(f)!; return { p: pts[c], fused: cl[c].faces.length > 1 } })
   const split = new Set<string>()
   for (const [key, s] of sides) if (clears(s)) split.add(key)
   const count = D.map((_, i) => ring[i].length + [...split].filter(key => sides.get(key)!.i === i || sides.get(key)!.j === i).length)

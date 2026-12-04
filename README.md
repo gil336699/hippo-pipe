@@ -13,7 +13,7 @@ segments [a, b, ra, rb, …]  →  rhinoPipe()  →  SubD control net  →  skin
                                                          └──────→  stepFile()  →  STEP (smooth B-spline patches)
 ```
 
-- **Nodes** where veins meet: two poles and a seam between each two neighbours (2–3 veins, or 4+ in one plane); otherwise the corners of the convex hull of the veins' directions, close corners fused, side points where an edge would be long. Optionally a cube (CubeFit).
+- **Nodes** where veins meet: two poles and a seam between each two neighbours (2–3 veins, or 4+ in one plane); otherwise the corners of the convex hull of the veins' directions, close corners fused (unless a vein's mouth would be left fewer than 4 points), side points where an edge would be long. Optionally a cube (CubeFit).
 - **Tubes** between nodes and to tips: loops EndOffset past each mouth, a ring at every point of a curve turned with its bend, Segment rings in long gaps, round, flat or open ends.
 - **Sizes** from each point (SizePoints), one NodeSize, or a gradient; StrutSize scales the tubes.
 - **Curves** as given, or a smooth spline through them with rings spaced to the tube's width (fewer, rounder rings than one a segment).
@@ -60,13 +60,14 @@ Against Rhino 9's MultiPipe, to 0.0001 mm, every point and face:
 | --- | --- |
 | Sweep: 10 networks × NodeSize 0.5, 1 × EndOffset 0–2 × StrutSize 0.5–1.5 × Segment 0, 2 × Caps | 1,296 of 1,440 |
 | Random forks of 3 veins / of 3 tapered veins | 100 of 100 / 44 of 44 |
-| Random forks of 4 to 8 veins | 439 of 500 |
+| Random forks of 4 to 8 veins | 474 of 500 |
+| Forks near the hardest of those: nudged at random / turned whole / in 24 vein orders | 355 of 366 / 100 of 100 / 607 of 720 |
 | CubeFit: tees at every angle and CubeFit, corners, bends, 3D tees | 125 of 125 |
 | Loops: three node shapes, seven EndOffsets, struts stepped | 7,192 of 7,224 (the rest exact ties) |
 | An attractor lattice, decoded from a Grasshopper picture | 7 of 7 |
-| 49 grown vein networks (Vessel Studio 3D's presets, 100 to 600 attractors) | 99.98 % of points; 36 networks every point |
+| 49 grown vein networks (Vessel Studio 3D's presets, 100 to 600 attractors) | 99.98 % of points; 34 networks every point |
 
-The smooth surface passes each control point where Rhino's SubD does, to 0.000001 mm. What still differs, and how every rule was found, is in [docs/decoding.md](docs/decoding.md): which edges Rhino keeps apart in some crowded forks, one band in a test tree, a few loops next to a bend, and two near-flat cones off by 0.00014 mm.
+The smooth surface passes each control point where Rhino's SubD does, to 0.000001 mm. What still differs, and how every rule was found, is in [docs/decoding.md](docs/decoding.md): 26 random forks (one point off in 11, the same points joined differently in 7), a few first fusions Rhino makes where a mouth keeps only 3 points, one band in a test tree, a few loops next to a bend, and two near-flat cones off by 0.00014 mm.
 
 One deliberate difference: a node's points stay within 8 ρ of it (ρ = 1.5 × the radius). Rhino's own reach 7.6 ρ at most in every case tested, so this changes none of them, and stops the spikes two veins leaving almost side by side would throw (28 ρ at 4°).
 

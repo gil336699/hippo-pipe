@@ -48,6 +48,12 @@ describe('MultiPipe as Rhino builds it', () => {
     exact('fuse-walk')
     exact('fuse-walk8')
   })
+  it('keeps two close corners apart as Rhino does, when fusing them would leave a mouth fewer than 4 points', () => {
+    exact('veto-mouth')
+    exact('veto-isolated')
+    exact('veto-first')
+    exact('veto-sides')
+  })
   it('keeps a side point next to a fused corner as Rhino does, only when that corner’s face runs clockwise in the veins’ order', () => {
     exact('split-fused-order')
     exact('split-fused-out')
