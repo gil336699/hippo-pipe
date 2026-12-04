@@ -1,0 +1,356 @@
+# How hippo-pipe's rules were decoded
+
+These are the working notes from decoding Rhino's MultiPipe (the Grasshopper component), round by round, as they were
+written during the work in Vessel Studio 3D (2026-12-02 and 03). Every rule came from running MultiPipe in Rhino 9
+(through `rhinocode` and Grasshopper's NodeInCode) and comparing its control nets with ours: black-box testing only,
+nothing of Rhino's code looked at or decompiled.
+
+Paths in the notes (`local/probe/…`, `local/wt/…`, the scratchpad's `mp/…`) are the probe scripts and Rhino runs of that
+work, in Vessel Studio 3D's gitignored `local/` folder; they are not part of this repository. The rules themselves are
+in `src/`, and each has a test on Rhino's own nets in `src/multipipe.test.ts`.
+
+---
+
+# Reverse-engineering Rhino MultiPipe (2026-12-02)
+
+Gil: "I want it work exactly in rhino multipipe", "do thorough test and full factorial sweep". Rhino 9.1 (evaluation, Gil
+signed in), driven by `rhinocode script`; MultiPipe called as the Grasshopper component through NodeInCode, so every
+input is reachable without a document window.
+
+**The component:** `MultiPipe(Curves, NodeSize, SizePoints, EndOffset, StrutSize, Segment, KinkAngle, CubeFit, Caps) →
+Pipe (SubD)`. Defaults: NodeSize 0.5, EndOffset 1, StrutSize 1, Segment 0, KinkAngle 0.6, CubeFit 0, Caps 0 (none).
+NodeSize: pipe radius (one, or one per SizePoint, interpolated). EndOffset: the first edge loop's distance from the node
+as a multiple of NodeSize; 0 adds none. StrutSize: struts' size as a multiple of NodeSize (<1 taper, >1 bulge).
+Segment: loop spacing along struts; 0 adds none. CubeFit: 0–1, how readily a node is fitted with a cube. Caps: 0 none,
+1 round, 2 flat.
+
+**Full factorial** (`sweep.py`, `sweep.json`, nets in `data/sweep-nets.tgz`): the 10 test networks × NodeSize {0.5, 1} ×
+EndOffset {0, 0.5, 1, 2} × StrutSize {0.5, 1, 1.5} × Segment {0, 2} × CubeFit {0, 1} × Caps {0, 1, 2} = 2,880 runs,
+0 errors, every one a single piece.
+
+**What it builds (Caps none):**
+- **All quads, and the node has no faces of its own.** The struts' mouths share their points edge to edge.
+- **Ring sizes vary, 4 to 6, per strut, and a strut keeps its size to its tip.** Between two nodes of different sizes
+  it changes with triangles (the tree: 32 triangles, 32 valence-5 points).
+- **Rings:** a square of corner radius 1.5 × NodeSize (so the limit surface passes through NodeSize at its corners),
+  its corners facing the node's poles. The tip ring sits exactly at the line's end, open, with crease edges.
+- **Loops:** with EndOffset > 0, one loop EndOffset × NodeSize past the mouth (0.5, 1, 2 all give the same topology);
+  Segment adds more; a large NodeSize drops loops where there's no room.
+- **StrutSize and CubeFit (on these cases) never change the topology.**
+- **Caps:** round doubles the face count; flat adds a few, with 5- and 6-sided faces on bigger rings.
+
+**The node** (`nodes.py`: 51 single-node cases; `nodestat.py`, `mouths.py`):
+- Its corner points come from the convex hull of the strut directions: each hull face is a corner, shared by the struts
+  round it (a triangle: valence 6; a merged quad: valence 8). Octahedral struts: 8 corners, rings 4. Cube-corner
+  struts: 6 corners, rings 6.
+- Struts all in one plane, or all on a cone (coplanar tips), make two poles and one seam point between each two
+  neighbours, all rings 4 (the Y: 2 poles + 3 seams, as 1.17's shared forks; the flat X: two valence-8 poles).
+- Mouths with fewer than 4 corners get extra side points; some of the hull's triangles are merged into quads first.
+  Which ones exactly isn't pinned yet: a hull/merge/split rule (`hyp.py`) matches 41 of 51 cases' ring sizes.
+- Two nearly parallel branches get a seam point pushed far out between them (5.7 mm on 8 mm struts).
+
+## The node rule, decoded so far (probes `data/probe`, 600 random nodes `data/rand`)
+
+Symmetric test nodes have exact ties that MultiPipe breaks by processing order (the same node rotated, or with its
+struts listed in another order, comes out differently), so the rules were fitted on 600 random generic nodes of 3–8
+struts (a third with a near-straight trunk through them).
+
+1. **Corners** (points where 3+ tubes meet): one per face of the convex hull of the unit strut directions, on that
+   face's normal, at the distance where it is ρ = 1.5 × NodeSize from its struts' axes (ρ / sin of the angle to them).
+   Unfused corners match MultiPipe's exactly.
+2. **Fusing:** two neighbouring corners closer than about 0.73 (≈ ρ, NodeSize 0.5) become one point at their mean.
+   Right on 97 % of 4,551 sides; whole nodes 356 of 600 exact. Misses: near-flat quads of the hull split along the other
+   diagonal; chains; nearly flat nodes that MultiPipe builds with two poles instead.
+3. **Side points** (where 2 tubes meet): on the seam between the two tubes, where both are ρ from the axes (its
+   distance is 0.93–1.0 of ρ / sin(half the angle between the struts)). Added when that seam reaches past the side's
+   corners (seam radius > 1.2 × the farther corner's): right on 89 % of 3,657 sides. Every mouth ends with at least 4
+   points. Not yet exact.
+4. **Flat or cone-shaped nodes** (all tips in one plane): two poles and a seam point between each two neighbours.
+
+Not used: decompiling Rhino (its licence forbids it); everything here is from running MultiPipe and reading results.
+
+## Round 2 of decoding (pictures: `sweep-chart.png`, `multipipe-grid.png` A1–J6)
+
+**Corners, now:** three struts → two poles (always). Otherwise hull corners, fused nearest pair first while closer than
+0.75 (= ρ), the fused point at the mean. Exact corner layout on random nodes: 3 struts 100/100, 4 struts 104/104,
+5 struts 101/112, 6: 70/88, 7: 67/101, 8: 53/95 (495/600). Tried and worse: angle thresholds, farthest-first, a
+"keep 3 corners" guard (fits two hand-worked cases, breaks 174), linkages min/max/average, reprojected positions,
+an explicit flatness test for poles (only 3-strut nodes need one).
+
+**Side points, now:** sides are consecutive corners round a strut (in pole nodes, neighbours round the pole axis:
+every seam is split, rings 4). In tetrahedral 4-strut nodes MultiPipe works strut by strut in index order: a strut
+short of 4 splits nearly all its sides (gaps over ~93°); one already at 4 splits only wide gaps; the wide-gap threshold
+fits 118° in one node and not another, so a hidden factor remains. Ring sizes from the current rule: 3 struts 100/100,
+4 struts 75/104, more struts far less.
+
+**Daniel Piker's GitHub** has no MultiPipe; Exoskeleton2 (2014, LGPL-3.0, with Stasiuk) builds nodes from the convex
+hull of the struts' cross-section rings, a forerunner.
+
+## Public sources (2026-12-02)
+
+Daniel Piker on the McNeel forum and bug tracker (URLs in the session; `MultiPipeNotes.pdf` is his input notes):
+- Nodes are a **spherical Voronoi** of the strut directions (= the hull corners above), then "a lot of further
+  topological processing to get rid of short edges, turn it into pipes with similar numbers of sides and connect it
+  all up with quads".
+- Elbow points come from where the two struts' cylinders intersect (our seam points).
+- ×1.5: "A radius of 1 for this [control polygon] results in a SubD of radius 2/3."
+- The **Rhino command** prioritises all quads and 4-sided pipes; the **Grasshopper component** (what this study ran,
+  via NodeInCode) allows more 3-sided faces and gives symmetric results. 2023: moving the GH code into the command;
+  2024: "an EndOffset of 0 gives you the same result as the Rhino command".
+- curva (github.com/curva3d/curva PR 651, library crates MIT/Apache-2.0) matched the Rhino 8 *command* on 12–21
+  junctions: rings always 4; poles for all-on-a-circle arms (with Rhino tipping them 10–20°, not matched); hull
+  corners; struts with 3 corners paired across hull edges (a fixed order, backtracking) for a 4th point at unit(a+b)
+  pushed to 1.5 r; refuses lines with more than 4 neighbours.
+
+**Crossings, the 17 grown networks** (`mp-cross.ts`, `mp-cross-welded.log`; Rhino's render mesh welded first): ours
+282,445, MultiPipe GH component 828,603 (bean 3,259 vs 35,038; tree 2,350 vs 54,393); MultiPipe lower on 3 of 17.
+
+## Round 3: side points (target confirmed: the Grasshopper component)
+
+**Side-point rule:** a side between struts i and j gets the elbow point E (on their bisector, ρ / sin(θ/2) out: where
+the two cylinders meet) when E is over 2.06× as far out as the side's middle, or over 1.24× as far as its farther
+corner. Then any mouth still under 4 points takes the side with the farthest-out elbow. Two-pole nodes (all struts on
+both poles): every seam, rings 4. Tetrahedral 4-strut nodes: 347/360 sides right.
+
+**Ring sizes exact, 600 random nodes:** 3 struts 100/100, 4 struts 89/104, 5 struts 61/112, 6: 24/88, 7: 29/101,
+8: 20/95 (`ringpred.py`, `predict3`). Not used: a gap threshold (fits worse); the bisector-between-corners test.
+
+**How often each fork size occurs** in the 17 grown networks: 3-way 90.9 %, 4-way 8.5 %, 5-way 0.5 %, 6–7-way under
+0.1 %. Weighted, the rules reproduce about 98.5 % of real forks exactly. **Not tested yet: unequal radii** (every
+random node had one NodeSize; real forks have a thick vein and thinner branches).
+
+## Round 4: the replica built (2026-12-02), branch ring6, commits 0aea211 … 51c5e48
+
+Built as `src/lib/multipipe.ts` (+ `polysub.ts`, creases in `subd.ts` / `step.ts`), in the app as Forks: Rhino with
+MultiPipe's own inputs (SizePoints Veins / One size / Gradient, NodeSize, EndOffset, StrutSize, Segment, KinkAngle,
+CubeFit, Caps). Tests: `src/lib/multipipe.test.ts` on Rhino's own nets (`test-fixtures/multipipe`), 33 tests, 33
+mutations all caught.
+
+**Rules found this round** (all black box, from Rhino runs in this folder's scratchpad copy):
+- Side points: on the two cylinders' seam, in the direction of the side's middle (204/204 sides).
+- Pole-node seams: the flat bisector tipped back onto the veins' cone (seam·n = h), on the cylinders (100/100 3-vein).
+- Ring radius for m points: 3r / (2 + cos 2π/m) (4: 1.5r, 5: 1.299r, 6: 1.2r).
+- Tube turn: to a tip, the mean of the mouth's point angles less their place round the ring (3249/3249); between
+  nodes, the sum of the radial vectors of the pair closest in angle (ties within 1e-4 rad: the pair closest in space).
+- Mouths measured round their own vein; a fork gap past 180° bisected on its far side.
+- Loops: want = reach + EndOffset·r; exists if the segment ≥ max(want, reach + want/4); toward a point, there if
+  want ≤ 2/3 of the segment else its middle; between nodes on one segment both if wantA + wantB ≤ 2/3 L, else one in
+  the middle, none if they'd cross (7192/7224, the rest exact ties).
+- 4+ vein nodes: a mouth short of 4 takes every side whose gap round it is over 93°; unequal rings joined by nearest
+  angle (15 of 16 tree bands; one band differs).
+- Sizes: a segment's tube is the mean of its ends; a ring at a point that point's own size; SizePoints snap to the
+  nearest point, the rest start at the nearest given size and take 20 rounds of neighbours' means (exact to 1e-6).
+- StrutSize multiplies the tubes' rings; Segment fills gaps between loops with ceil(d/Segment) parts.
+- Round caps: a ring 0.375r out and an apex (1.975 − 0.075m)r out; flat caps one face with its rim a crease.
+- CubeFit: a cube 0.707ρ (Rhino's rounded constant) when every vein takes its own face; the frame is fitted by a
+  rotation weighting the straight pair once and the others by how well they lie on their axis (tan δ = sin d cos d /
+  (1 + cos² d) for a pair and a branch d off square); built if tan(residual) ≤ 0.4 × CubeFit (125/125 cases).
+
+**Match:** sweep 1152/1440 exact (points and faces to 1e-4; failures only six-at-a-point's symmetric tie and the
+tree's one band); random nodes 3-vein 100/100, 4-vein 45/104, 5+ few; tapered 3-vein 44/44; limit surfaces equal
+Rhino's SurfacePoint to 1e-6 (`compare/`, side-by-side sheets). All 17 grown networks close; STEP valid in
+OpenCascade. Crossings (17 networks, level 2, Joint 0.5): 1,450,342 against Grafted's 282,445, as Rhino's own.
+
+**Open:** 4+ vein hull nodes beyond the decoded cases (lunes with unequal tilts), the tree's one band, ties.
+
+## Round 5 (2026-12-02/03): grown networks, Gil's lattice, smooth Murray
+
+**Grown networks, Veins mode** (`local/probe/mp-veins*.ts`, networks in the scratchpad `mp/small`, grown by `grow-small.ts`;
+Rhino by `mp/small.py`). Points matched, 1.19.0 → now: bean-0 (600 attractors) 41.9 → 98.4 %; bean100 13.8 → 99.5 %;
+all 12 small networks (bean, organ, coral, tree at 100/200/400) 98–100 %.
+- A ring at a point of the curve that bends has its first point along the bend, k = d2 − d1 (0.0° off on every ring
+  measured). Rhino carries no frame along a run.
+- A node's loop next to such a point turns halfway between the mouth and that point's ring: the closest-angle pair's
+  radial vectors summed (as between two mouths). 450 of 450 loops.
+- A run with points along it has 4-point rings whatever its mouths (5/5, 5/4, 5/– all 4; 400+ runs).
+- Still differs: 4-vein forks; the band from a 5-point mouth to a 4-point ring sometimes joins one point differently
+  (`grown-five`, 2 faces). Neither "each larger point to the nearest smaller" nor "each smaller to the nearest larger"
+  explains all cases (the second fixes grown-five but loses ~150 faces on bean-0).
+- Tests: `grown-bends`, `grown-loop`, `grown-five` fixtures, each mutation-checked.
+
+**Gil's lattice picture, decoded** (`compare/lattice`, scratchpad `mp/grid8`): 8 × 8 lines one square apart, each one
+square past the outer lines, split at crossings; a SizePoint at every point, size = 0.0214 × distance to an attractor
+point (2.2 squares left of the first line, 2.45 up from the bottom); EndOffset 1, CubeFit 0, flat caps. Fit to the
+picture's widths: rms 0.66 px; the rebuild's mask differs by a 1-pixel edge. Ours = Rhino exactly at EO 0.5–2, CF 0/1.
+Test: `lattice-attractor`.
+
+**Smooth Murray: Length taper** (`veins/network veinWidths`, setting `lengthTaper`, default 0). Flow at a point = ends fed
++ lengthTaper × (vein length beyond it / segment); width = tip × flow^(1/n). Murray holds at forks (flows add, the first
+segment's length included); tips keep the tip width. Research: side-session note `sca-thickness-research.md` (Grasshopper
+users get smoothness from per-node sizes; Huo & Kassab 2009 length-based Murray; Blender Space Tree; Nautilus).
+Trial on bean100: 0.2 gives ~3 % narrowing a point (max 7 %), 0.5 % of points at Widest.
+- Grafted splits the Tree preset with Loops on (seed 2) into 2–3 pieces at taper ≥ 0.1; Forks: Rhino stays one piece.
+  That's why the default is 0. `local/probe/taper-pieces.ts` reproduces it.
+- `compare/taper`: Rhino and ours at 0.2 on bean100, 99.3 % of points.
+
+**Curve preparation before MultiPipe** (Gil: "maybe the problem is how we prepare the curve"; `compare/prep`, scripts
+`prep.py`, `spline.py`; Rhino on each). MultiPipe puts a ring at every point and turns it with the bend, so 1 mm grown
+points make lumpy tubes. Tried on bean100 (taper 0.2): raw; Smooth centre lines; Resample 2.5 mm; both; one
+interpolated curve per vein (Rhino ignores Segment on NURBS curves and spaces rings itself; sizes only at forks and tips,
+so twigs flare, not Murray); centripetal Catmull–Rom through every point then every 2.5 mm; the same then "fit": rings
+2.4 tube radii apart (a quarter of the ring round: square faces), closer where it turns over 15°. Best: spline-fit.
+Ours vs Rhino: raw 99.3 %, resample 99.0 %, spline-fit 98.7 % of points; spline every 2.5 mm only 93.9 % (not looked into).
+
+**Built: Forks: Rhino, Curves: Spline (default) and Ring spacing** (`src/lib/splinecurves.ts`). Centripetal Catmull–Rom
+through each vein's points (runs between forks, tips and kinks past KinkAngle), the ends continued on the parabola of
+their last three points; points every Ring spacing × the local radius (2.4), closer at more than 15° of turn, the last
+dropped only if the piece left still turns less than 15°. Tests: 5 in splinecurves.test.ts (each rule mutation-caught),
+`grown-spline` (Rhino given our splined curves: exact), routing. In the app (bean, 100 attractors): Spline 560,192
+triangles against As grown 633,728; with Length taper 0.2, 475,648; no console errors. Gil's "one curve a vein, sized for
+Murray" tried in Rhino (`prep-collar.py`): twigs keep their Murray width but each cut leaves a knot; Spline does better.
+
+## Round 6 (2026-12-03): the far-end loop, decoded
+
+After 1.20.1's spline, Rhino and ours differed on 81 of 429 fork loops next to a bending point (79 at a vein's far end,
+loop B), each a pure turn round the tube of 0.4–1.4°. Probes in the ring6 worktree's `local/probe`: `bloop.ts` (which
+rings differ, by kind), `bloop2.ts` (every mouth–ring pair, and which one gives Rhino's turn), `bloop3.ts` (hypotheses
+scored on the five fs121 presets), `farloop-all.ts` (every grown network Rhino built, 1.20.1 against now),
+`cut-farloop.ts` (test pieces; Rhino by the scratchpad's `mp/cut2/cut.py`). `mpx-1201/` is 1.20.1's multipipe.ts with a
+trace line; `mpx/` the current one.
+
+- **The rule:** the loop's turn is the radial sum of the mouth point and the ring point **nearest each other as seen
+  along the tube** (their distance in the plane square to it), not the two closest in angle. A 3-vein fork's poles sit
+  nearer the axis (0.93 against the seams' 1.04 there), so a pole a degree farther round can be the nearer point; Rhino
+  then pairs the ring with a pole (the two poles tie by symmetry). Ties: closer in angle, then in space.
+- Why loop B and seldom A: with the spline's longer pieces, a far-end loop meets the bend ring 20–44° out of phase,
+  where the radius difference outweighs the angle; near-in-phase pairs (most loop A) pick the same point either way.
+- Scores (fs121, five presets): loop B 251 → 326 of 330, loop A 97 → 99 of 99. Tried and worse: angles round the bend
+  ring's own axis (13/330), round the mitre (29/330), poles only (183/330), largest reach (168/330).
+- Points: fs121 96.5–99.9 % → 98.9–100 %; 49 networks 98.92 → 99.15 %, none lost a point; the old "spline every 2.5 mm"
+  trial 93.9 → 97.3 %. Sweep 1152/1440 unchanged, random 3-vein 100/100.
+- **Not between two mouths:** the same rule for the phase of a run joining two forks directly gains 24 points on one
+  trial net but breaks the tree fixture's 4-vein forks (2 tests), so Rhino keeps closest-in-angle there.
+- Left: 4 loops (1 bean, 3 surface) that no single pair reproduces (0.02–1.75°): maybe a 2-vein (kink) node's mouth.
+- Tests: `grown-farloop`, `grown-farloop2` (Rhino's own nets, 5 and 6 segments cut from the bean); the old rule misses
+  4 points on each, and the test fails with it.
+
+## Round 7 (2026-12-03): 4-vein forks — lunes, side points, near-flat nodes
+
+Gil: "decode the 4-vein forks too". Worktree `local/wt/fork4` (branch fork4, from 1.20.2), uncommitted until Gil says
+release. Probes in its `local/probe` (gitignored): `rand4.ts`/`rand4v.ts` (what differs per random node), `lune4*.ts`,
+`randv.ts`/`rands.ts` (600 random nodes, trial copy `mpx/` with flags / src), `sides.ts` (every hull side with Rhino's
+split, to the scratchpad's `sides.json`), `flattol.ts`, `flat-an*.ts`, `flat-check*.ts`, `fars.ts` (49 grown networks
+against 1.20.1's node code), `fix-check.ts`, `pick-fixtures.ts`. Python in the scratchpad's `py/` (`sim4.py`,
+`pairs2d.py`, `orbits.py`, `elbow.py`, `perm_an.py`). Rhino scripts: `perm/perm.py` (every 4-vein node in all 24 vein
+orders), `flat/flat.py`, `flat/flat2.py` (near-flat sweeps), `fix/fix.py` (fixtures).
+
+- **Lunes** (hull corners fused into two poles shared by every vein; 37 of the 104 random 4-vein nodes, every point
+  wrong before): Rhino keeps the two poles where fusing put them (the mean of each cluster's corners), not evened out
+  to ±n·mean (70/74 poles). Each seam is on both veins' cylinders, aimed at the middle of its hull edge's two corners
+  *before fusing* (`sidePoint(a, b, base[f1], base[f2])`): 140/148 seams; the 8 left were the two near-flat lunes.
+- **Side points** of every hull node likewise from the unfused corners (we used the fused ones): random nodes 147 →
+  262 exact (5 veins 1 → 47, 6: 1 → 16, 7: 0 → 10).
+- **Near-flat nodes:** Rhino builds 4+ veins as flat when every tip (unit direction) lies within **0.001 of the tips'
+  least-squares plane** — swept in Rhino: tipped 0.004 → flat, 0.00425 → hull, at NodeSize 0.25/0.5/1 and struts
+  2/8/20 (directions, not size). Poles on that plane's normal, r(k+1)/k/√(1−h²) out (h = the centroid's height). Each
+  seam on both cylinders, at the height of the vein *before* it anticlockwise round the normal (oriented as the first
+  three tips go round): 104/108 near-flat seams; the 4 left are one cone at the edge (h 0.3, tipped 0.004), 0.00012
+  off. On a flat node the two heights are equal, so flat and 3-vein nodes are unchanged.
+- **Order:** Rhino gives the same splits whatever order the veins are listed in (60/60 unfused 4-vein nodes × 24
+  orders): the split rule is a symmetric function of the geometry, no vein-by-vein pass.
+- **Score:** random nodes 147 → 263/600 (3 veins 100/100, 4: 45 → 88/104, 5: 1 → 47, 6: 1 → 16, 7: 0 → 10, 8:
+  0 → 2); 116 more nodes exact (80 hull, 35 lune, 1 flat). Grown networks (49): 99.15 → 99.92 % of points, 40 better,
+  9 the same, none worse; many now 100 % (bean/organ/coral at 100–400, prep raw/resample/spline-fit). Sweep 1152/1440
+  unchanged. 293 tests; 4 new fixtures (Rhino's own nets): `lune-node` (R018), `fused-sides` (R023), `near-flat`
+  (R232), `near-flat-cone` (h 0.3, tipped 0.003); 7 mutations, each failing its test.
+- **Still open — which sides split (ring sizes):** 15 of 104 4-vein nodes, more at 5+. In a tetrahedral node opposite
+  edges share their gap and seam-to-middle ratio, yet Rhino often splits one of the pair: the rule needs a per-side
+  measure beyond those. Searched: 24 measures one at a time (best `out` 22 errors of 367 sides), every pair with a
+  linear boundary (best gap + nearer corner's distance, 8 errors, all Rhino splits we miss), "or" of two thresholds
+  (best 11), elbow-beyond-the-edge measures (25+), two-step sequential rules (52/67 nodes, same as now). Next idea:
+  Rhino may split, then re-fuse or drop points that end too close (Piker: "get rid of short edges"), so look at the
+  final mouths' point spacing rather than the sides' own measures. Measuring the split test from the unfused corners
+  (`SIDE=pos,reach`) gains 16 random nodes at 5–6 veins but loses 2 at 7 and 0.01 % on grown networks: left as it was.
+
+## Round 8 (2026-12-03): which sides split, and how corners fuse
+
+Gil: "decode the side point splits too", "decode everything would be useful in the future". Worktree `local/wt/fork4`
+(on 1.20.3, uncommitted). Probes: `sides3.ts` (every side from 1.20.3's code with fusing history, to the scratchpad's
+`sides3.json`; debug copy `mpx3/`), `fuse-an.ts` (Rhino's corners in our terms, `mpx4/`), `randv5.ts`/`far5.ts`/
+`sweep5.ts` (trial copy `mpx5/`, FUSE=lex), `fix-check2.ts`, `pick2.ts`. Python in the scratchpad's `py/`: `dpmin.py`,
+`simsplit.py`, `race.py`, `allpts.py`, `pf.py`, `partner.py`, `perm2an.py`, `flips.py`, `faceorder.py`, `orient.py`,
+`cwrule.py`, `rest11.py`, `fillcases.py`, `fusesim*.py`, `fuserest.py`, `tri.py`. Rhino: `perm2/perm2.py` (19 fused
+nodes × 24 vein orders).
+
+- **The split rule:** a side takes its point (aimed at the unfused corners' middle) when that point lies **more than ρ
+  from both its corners as they were before fusing** — Piker's "get rid of short edges". Rhino: not split up to
+  0.749, split from 0.7506 (ρ = 0.75): 0 errors on 367 tetrahedral sides, 0 at 6–8 veins unfused. The old "seam far
+  out" thresholds are gone.
+- **Order matters for fused corners only:** unfused nodes give the same splits in all 24 vein orders; fused ones don't
+  (2–7 different results each). A too-close corner that fused still lets the point stand when the point clears the
+  fused corner and that corner's hull face, its veins in the given order, starts at the vein off the side and runs
+  clockwise seen from outside (16 of 16 sides that one face explains; 380/456 node-orders). Likely Rhino stores faces in
+  input order and fuses/decides as it walks them. In our hull() terms: `F[0] === t && F[1] > F[2]`.
+- **Fill:** a mouth still short of 4, veins in order, takes its widest gap, one side at a time.
+- **Fusing:** each hull edge once, **in order of its two veins (i < j, by i then j)**, its two faces' corners (as fused
+  so far) fused at their **midpoint** when closer than ρ — a corner fused twice is a midpoint of a midpoint, not the mean
+  of three. Corner layouts right on 450 random hull nodes: 227 (nearest first, centroid) → 352. Tried: nearest first
+  with midpoints 274, face-pair order 314, round each mouth 311, (i, −j) 339 (fixes some chains but loses more).
+- **Score:** random nodes 263 → 498/600 (3: 100, 4: 103/104, 5: 102/112, 6: 73/88, 7: 71/101, 8: 49/95). Grown
+  networks 99.92 → 99.96 %, 9 better, none worse; 34 of 49 exact (every point). Sweep 1152/1440 unchanged. 296 tests;
+  fixtures `split-short` (R140), `split-many` (R048), `split-fused-order` (R015), `split-fused-out` (R094),
+  `fuse-chain` (R053), `fuse-chain7` (R055), `fuse-order` (R566); 8 mutations, each failing its test.
+- **Still open:**
+  - Fusing order in about 100 random 5–8-vein nodes: in 28 three-corner chains Rhino took the edge to the higher vein
+    first ((0, 5) before (0, 4)), against i-then-j elsewhere. Best guess: Rhino walks its convex hull's faces in the
+    order its incremental hull made them (points added in input order), so the face order — not the vein order — sets
+    both the fusing and the clockwise split exception. Replicating that hull's face order is the next step.
+  - 11 of the 28 order-dependent splits need more than one face's order (both ends fused, or fills: R554, R266 add a
+    point Rhino places off our side-point formula).
+  - Grown networks left: Surface preset 99.45–99.62 %, the old "spline every 2.5 mm" trial 99.11 %, trees and organs
+    99.97–99.99 % — all with Rhino's point and face counts.
+  - From earlier rounds: 4 loops next to a bend (Round 6), two near-flat cones 0.00014 off (Round 7), the sweep's
+    six-at-a-point tie and the tree's one band.
+
+## Round 9 (2026-12-03): the fusing walk
+
+After 1.20.4 (worktree `local/wt/fork4`, uncommitted). Rhino: `perm3/perm3.py` (30 random nodes whose corners were
+off, 24 vein orders each: 2–17 different corner layouts per node). Python in the scratchpad's `py/`: `permfuse.py`,
+`perm3an.py`, `inchull.py`, `chains.py`, `chains2.py`, `ring_lo.py`, `cwfuse.py`, `cwfuse2.py`, `cwrest.py`,
+`pairtest.py`, `nodelevel.py`, `seqfuse.py`, `walknode.py`; trial copy `mpx6/` (FUSE=cw), `randv6.ts`, `far6.ts`,
+`sweep6.ts`, `pick3.ts`.
+
+- **Fusing follows the veins' list order:** by list position 329/720 node-orders against 125 by vein index; a plain
+  incremental hull's face order ~190.
+- **The walk:** in 560 three-corner chains seen over all orders, the edge whose lower vein comes first in the list is
+  fused first (384/384); when both edges share their lower vein, Rhino goes **clockwise round that vein (seen from
+  outside), starting from its first-listed neighbour** (176/176). So: vein by vein in list order, round each clockwise
+  from its first-listed neighbour, each edge to a later vein once; an edge placed round the vein by the middle of its
+  two corners (slightly better than by the neighbour's direction).
+- **Score:** random nodes 498 → 546/600 (5: 105/112, 6: 79/88, 7: 87/101, 8: 72/95). **Sweep 1152 → 1296/1440: the
+  six-at-a-point fork, called a symmetric tie before, is this walk** (144/144). Grown networks unchanged (99.96 %, 34
+  of 49 exact). Fixtures `fuse-walk` (R021: fuses across (0, 5) before (0, 4)), `fuse-walk8` (R027); 4 mutations
+  (anticlockwise, start at the last-listed neighbour, plain vein-pair order, centroid) each fail the test.
+- **Tried, worse:** deciding fuse and split in the same walk (a side judged against its corners as fused so far):
+  361/450 against 378 in the same model — so the split exception is not that, and its "clockwise face" rule stays.
+- **Still open:** about 54 random nodes. Rhino keeps some pairs closer than ρ apart (24 simple pairs, at 0.10–0.74),
+  not tied to the veins' corner counts (3-corner veins do fuse) nor to any single measure tried; Rhino fuses other
+  pairs in those same nodes. Next idea: a fuse that would leave a mouth with two corners from one cluster, or a
+  convexity test on the merged mouth. The tree's one band in the sweep; the Surface preset's 0.5 % on grown networks.
+- **With 1.21.1 (released by the other session meanwhile: node points capped within 6 ρ against spikes):** Round 9's
+  patch applies cleanly onto it; 305 tests pass; random nodes 515/600 (546 without the cap — 31 random nodes have a
+  Rhino point past 6 ρ, where the cap stops on purpose). `fuse-walk8` uses R035 (all points within 6 ρ), not R027.
+- **Released as 1.21.2** (commit 8b9a2c2, on top of 1.21.1): random 471 → 515/600 (5–8 veins 270 → 314), sweep 1008 →
+  1152 (six-at-a-point fixed). **1.21.1's 6 ρ cap broke the sweep's two-shallow network** (Rhino's seam 7.6 ρ out; 0/144
+  since 1.21.1) and 24 random forks (Rhino reaches up to 7.1 ρ there). An 8 ρ cap: random 539/600, sweep 1296, but the
+  Voronoi-box spike test fails (something pokes ≥ 1 mm out of the box). Left as 6 ρ pending Gil.
+
+## Round 10 (2026-12-03): one loop in the middle of a link
+
+After 1.21.3 (worktree `local/wt/fork4`, uncommitted). Probes: `where.ts` (each missed point by our nearest point's
+role; trace copy `mpx9/`), `treecmp.ts`, `phaselog.ts`, `phase3.ts`, `cut-middle.ts`, `fix-check3.ts` (trial copy
+`mpx10/`, PH=angle|flat|gap|middle). Rhino: the scratchpad's `cut3/cut.py`.
+
+- **Left after 1.21.3 on grown networks:** Surface preset 23 points (19 node points off < 0.01, the 4 far-end loops of
+  Round 6), the spline trial 24 (loop A rings between two forks), tree/organ 1–2 node points, bean-0 11 scattered.
+- **The rule:** a single segment between two forks with **one loop in its middle** (both wanted loops don't fit) turns
+  that loop by the mouth pair **nearest seen along the tube** (as a loop next to a ring, Round 6); otherwise the pair
+  closest in angle, ties to the closest in space. All 6 spline-trial links where the two differ are such links; in the
+  tree fixture (loops at both ends, fill rings) the two differ only on exact angle ties, and Rhino breaks those by
+  space. Flat for every two-mouth run: tree 547/571; 3D distance: tree 375/571; middle-loop only: tree 571/571 and
+  grown +48 points.
+- **Score:** grown 99.965 → 99.977 %; 36 of 49 networks exact (spline trial 99.11 → 100 %); random and sweep unchanged
+  (539/600, 1296/1440). Fixtures `middle-loop`, `middle-loop2` (4 segments cut from the spline trial, built by Rhino);
+  the test fails with the rule undone.
+- **Still open:** Surface preset's 19 node points (< 0.01 off), the 4 far-end loops, ~60 random forks (pairs closer
+  than ρ that Rhino keeps apart), the sweep tree's one band, two near-flat cones.
