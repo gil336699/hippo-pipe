@@ -24,7 +24,7 @@ Add it as a git submodule pinned to a release (what both apps do), and import fr
 
 ```sh
 git submodule add https://github.com/gil336699/hippo-pipe.git vendor/hippo-pipe
-git -C vendor/hippo-pipe checkout v1.0.0
+git -C vendor/hippo-pipe checkout v1.1.0
 ```
 
 ```ts

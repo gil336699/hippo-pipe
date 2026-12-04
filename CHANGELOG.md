@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 2026-12-03
 
 - **Close corners stay apart where a pipe would be left too few sides.** A node's hull corners closer than ρ are fused,
   each fusion taking a corner from the mouths of both veins along its edge. Rhino keeps the two apart, however close,
