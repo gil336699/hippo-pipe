@@ -420,3 +420,11 @@ After Round 11. Probes `odd.ts` (each fork's unmatched points, described), `face
 - **Left (19 random forks):** the cap's 10; the three first fusions; R241, R266, R333, R554 (most points off; R266 and
   R554 have a fill point Rhino places off our side-point formula, Round 8); R526 (a near-flat cone, points 0.0001 to
   0.0004 off).
+- **The sweep tree's band (all 144 of its runs):** every point right; one triangle and one quad differ, in the band from
+  a 4-point mouth (corners 90° apart) to a 6-point ring (60° apart). Ours joins each ring point to the mouth point
+  nearest in angle (triangles on mouth points Q1 and Q3, opposite); Rhino's triangles sit on Q2 and Q3, next to each
+  other, with ring point P0 (127°) joined to Q2 (181°), not the nearer Q1 (91°), and so the pentagon's longer diagonal.
+  Measuring angles round the mouth's or the ring's own centre, or nearest in space, changes nothing anywhere; spreading
+  the triangles evenly (Bresenham) from the best-aligned pair gets one right and the other wrong. Best guess: the ring
+  keeps the layout of the mouth at the tube's far end (4 corners and 2 side points), and Rhino puts the triangles where
+  that mouth's side points fall. Not tried yet.
