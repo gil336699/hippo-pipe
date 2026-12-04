@@ -494,3 +494,10 @@ of the 600 random forks (`local/probe/mouth-start.ts`, `local/py/mouthedge.py`, 
   from the ring's start are far worse (148–185 of 335). Where the phase pair ties, Rhino's ring start comes from no
   tied pair in 501 of 2-way ties, and an exact least angle (no 1e-4 tolerance) is worse; nearly all tied tubes have a
   pole node at one end (1,507 of 1,990 at both), so the tree's band waits on the pole choice too.
+- **R266 is a fusion at 3 points, then a fill.** Rhino fuses corners 1.3.2 and 2.3.4 (0.23 ρ apart; vein 3 would keep
+  3 points, so the veto refuses it, though 1 corner had already fused) and then fills vein 3 with its side to vein 5,
+  where our widest gap would take the side to vein 4. Letting the refusal through fixes the corners but not the fill;
+  none of R241, R266, R333, R554 comes out exact by letting refusals through. On the 244 nudged first-fusion forks
+  (`jit2`), no single feature of the fill that would follow (the widest gap left, the fill side's distance to its
+  corners, its edge's length, the fusion's distance, the number of candidates) splits made from refused better than
+  65 of 79 (57 by always guessing made). Fill data now logged with each refusal (VLOG `fill`).
