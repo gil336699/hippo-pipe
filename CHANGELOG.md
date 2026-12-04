@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 2026-12-04
 
 - **Rings of the same count are joined at the turn Rhino takes.** A band joins two rings (or a mouth and a ring) point
   to point; its turn was the one with the least total angle round the tube, which Rhino's agrees with almost everywhere
