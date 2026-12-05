@@ -662,3 +662,25 @@ the same errors), `twistmm` (two 4-vein nodes on a strut 1.2–2.7 long with no 
   own points (no change); a greedy walk from the phase pair (256–417). Misses are no more frequent where the pair's
   twist is small (17 % against 12 %).
 - Engine unchanged (hippo-pipe 1.3.0). Still open: the mouth-to-mouth leftovers, loops next to a bend, the tree's band.
+
+## Round 20 (2026-12-05): the order Rhino lists a band's faces in
+
+Gil: "Keep decoding" (the mouth-to-mouth leftovers of Round 19). `local/probe/vor-bands.ts` now also logs each band's
+Rhino face indices (`fi`), the phase pair's twist and its points; `local/py/quad-order.py`, `quad-grow.py`,
+`face-cost.py`, `leftover-feat.py`, `fold.py`, `greedy-edges.py`, `mm-walk.py`.
+
+- **Rhino lists an unequal band's triangles first, then its quads in about the order of how well each quad's two
+  edges line up**: sorted by the angle round the strut between its P edge's midpoint and its Q edge's midpoint (3D
+  midpoints), Rhino's quad order comes out exactly in 346 of the 478 short-strut sweep bands and 204 of the lattice's
+  285 (chance: 1 in 24); by the mean of its two rungs' angles 336 and 194, the sum of their sizes 272 and 152. Where it
+  doesn't, the costs out of order are 2.5° apart (median, at most 14°). Growing the order outward from the best quad,
+  and 3D shapes (planarity, edges parallel, diagonals), do worse (41–319). So Rhino seems to take quads best first by
+  an angle cost close to this one; the triangles are placed before.
+- **That doesn't give the leftover's side.** Taking quads greedily by those costs, each kept if some in-order join still
+  holds all kept so far: 266 of 285 and 404 of 478 (ours 265 and 414). The join with the least total face cost (each
+  face's mid-angle against its other side's), least summed or squared, or worst: 262–266, 397–412. Choosing between the
+  leftover's two sides by the triangle's mid-angle error, its worst corner, its P edge's span, its area or perimeter,
+  the leftover's rung length: never better than nearer in angle (414, 261). A walk from the phase pair: 405–417 and
+  256–258. No folded faces either way (every face of both joins faces out in the sweep's misses).
+- Engine unchanged. Still open: the mouth-to-mouth leftovers (Rhino's side loses by every local measure tried, by up to
+  47°), loops next to a bend, the tree's band.
