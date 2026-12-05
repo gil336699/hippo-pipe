@@ -562,3 +562,27 @@ band's walk; `RAND=1` for the random forks, which have none: their rings take th
   side point) comes before the leftover in our order (12 against 8) than after it (2 against 9), a sign of a walk in one
   direction. Not adopted: a fitted blend with nothing behind it, and no other set to check it on.
 - Engine unchanged.
+
+## Round 17 (2026-12-04): the first-band leftovers rerun in Rhino
+
+Gil: "Yes, run it". Pieces cut round 12 distinct missed first bands and 14 near-tie hits (`local/probe/cut-left.ts`:
+the tube's run plus the first segment of every other vein at its two nodes), each in 7 copies: plain, mirrored, every
+curve reversed, both, two turns about the node, and the curves listed in reverse order. Rhino: `local/rh/left`
+(182 runs). Read with `local/probe/left-read.ts` (Rhino's triangle taken back to the plain copy's frame, Rhino's build
+direction from the next ring-to-ring band's walk, its ring start, our predicted mouth start).
+
+- **Every piece reproduces its network's band** (plain copy: the same Rhino join, ours as wrong as in the network).
+- **Mostly geometric:** 6 of the 12 misses keep Rhino's triangle in all 7 copies. Mirrored copies change it in 1 miss,
+  mirrored and reversed in 2, reversed alone in 1 hit; turns never.
+- **Rhino builds each tube from its curve's start** (reversing the curves turns its walk round: "from" the node becomes
+  "to"), but the leftover doesn't follow the build direction: reversed copies keep the triangle in 12 of 12 misses.
+- **Listing order changes it in 3 misses** (and, there, Rhino then agrees with the nearer neighbour). Reordering moves
+  Rhino's mouth start (vein numbering, Round 14) but not its ring start. Our predicted mouth start holds in the grown
+  networks too: 371 of 371 hull mouths and 515 of 515 lunes on curves that start at the node
+  (`local/probe/mstart-check.ts`).
+- **Ruled out with that start:** a walk round the mouth from it (each point staying or stepping by angle: 164–252 of
+  335); a leftover at the start (or next to it) joining a fixed side (278–300); angles round the normal of three mouth
+  points counted from the start (219–294); joins within a tolerance of the least total angle settled by place from the
+  start, either way round (291–316, never better). In the three that flip, the leftover joins the point before it in
+  Rhino's clockwise walk, or the one after when it is the start itself; as a rule for all it gets 164 of 335.
+- Engine unchanged. `local/py/greedy-walk.py`, `leftover-walk.py`, `leftover-axis.py`, `tie-order.py`.
