@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 2026-12-05
 
 - **A strut too short for a ring is joined as Rhino joins it.** Where two nodes are so close that the strut between them
   gets no ring, its two mouths are joined directly. Drawn from the node with the smaller mouth, Rhino joins them as a
