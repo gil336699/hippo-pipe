@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 2026-12-05
 
 - **Rings between two nodes turn as Rhino turns them.** A tube's rings take their turn from a pair of mouth points,
   one at each end; that was the pair closest in angle round the tube. Rhino takes the pair nearest each other seen

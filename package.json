@@ -1,6 +1,6 @@
 {
   "name": "hippo-pipe",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Smooth SubD tubes round a network of curves, built as Rhino's MultiPipe (Grasshopper) builds them, with STEP export",
   "license": "MIT",
   "type": "module",
