@@ -534,3 +534,31 @@ Ring starts in ties: `local/probe/tie-pick.ts` (8,587 tubes from a 3-vein node, 
 - Ruled out for the ring start's misses (4 % with no tie): near-ties at a looser tolerance (Rhino's pick is up to 43°
   worse in angle), the ring point joined to P (a mouth point's rung goes to either ring point beside it).
 - Engine unchanged.
+
+## Round 16 (2026-12-04): the first band's leftover
+
+Gil: "Yes, decode them". Probe `local/probe/firstband.ts` (every unequal band of the grown networks and the tree sweep:
+Rhino's join, ours as hippo-pipe 1.2.0, the curve's direction at that node, Rhino's ring start from the next equal
+band's walk; `RAND=1` for the random forks, which have none: their rings take the mouth's count), and
+`local/py/leftover-measure.py`, `leftover-seam.py`, `join-cost.py`, `leftover-edge.py`.
+
+- **Where we stand:** first bands 5→4: 316 of 335 right; 6→4: 188 of 188; last bands 4←5: 181 of 184; 4←6: 55 of 73.
+  The last-band misses (21) all have Rhino's ring started where a phase tie put it (Round 15), the tree's band among
+  them; they follow once the ring start does.
+- **Our run direction is Rhino's curve direction** in every unequal band (first bands always at a curve's start, last
+  at its end), so a first band is never Rhino's last band in disguise.
+- **The 19 first-band misses** (about 11 distinct, the small and veins sets share networks): every 5-point mouth there is
+  3 hull corners and 2 side points, the matching is Rhino's (335 of 335), and the leftover joins the farther neighbour's
+  ring point by 0.2–10.7°. Rhino's ring start is our point 2 in all of them (no tie). No miss has the leftover at Rhino's
+  mouth start (0 of 61 there).
+- **Tried, none beats the nearer neighbour (316):** angles round t from the node (ours), from the ring's or mouth's
+  centroid, round the node-to-ring-centre axis, round the ring's or mouth's fitted normal (264–316); 3D distance, 3D
+  angle, distance in the ring's plane (309–313); whole-band costs over every in-order join (rung angle sum, square,
+  max, length, length², face area, perimeter, quad diagonal: 0–316); seams at Rhino's mouth start or ring start; least
+  twist (201); triangle on the shorter edge (194–203).
+- **A lead, not a rule:** matching mouth *edges* instead (each mouth edge to a ring point, as a triangle, or a ring
+  edge, as a quad, cost the angle from the edge's middle) fixes 17 of the 19 but breaks 23 hits (310); a 50/50 blend
+  with the rung angle gets 328 of 335. The edge view wins more often where the corner-to-corner edge (the one without a
+  side point) comes before the leftover in our order (12 against 8) than after it (2 against 9), a sign of a walk in one
+  direction. Not adopted: a fitted blend with nothing behind it, and no other set to check it on.
+- Engine unchanged.
