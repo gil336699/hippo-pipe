@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **A strut too short for a ring is joined as Rhino joins it.** Where two nodes are so close that the strut between them
+  gets no ring, its two mouths are joined directly. Drawn from the node with the smaller mouth, Rhino joins them as a
+  tube's last band: angles measured from its own first point of the start mouth, which counts as a full turn, so a
+  mouth point just past it joins the next. Before, the point left over always joined the nearer of its neighbours.
+  Struts too short for a ring, the far node turned in 3° steps and drawn either way: 819 → 854 of 1,920 exactly (most
+  of the rest are our 8 ρ reach cap); a Voronoi lattice from Remesh Studio: 6,113 → 6,117 of Rhino's 6,222 faces; grown
+  networks 2 more faces; random forks, the sweep and the tree unchanged.
+
 ## 1.3.0 2026-12-05
 
 - **Rings between two nodes turn as Rhino turns them.** A tube's rings take their turn from a pair of mouth points,

@@ -684,3 +684,26 @@ Rhino face indices (`fi`), the phase pair's twist and its points; `local/py/quad
   256–258. No folded faces either way (every face of both joins faces out in the sweep's misses).
 - Engine unchanged. Still open: the mouth-to-mouth leftovers (Rhino's side loses by every local measure tried, by up to
   47°), loops next to a bend, the tree's band.
+
+## Round 21 (2026-12-05): a strut with no ring is a last band from the start mouth
+
+Gil: "continue". Rhino: `local/rh/twistmm2` (the short-strut sweep `twistmm` in three more copies: the curves listed in
+reverse order, the strut drawn from the far node, both: 1,440 runs). `local/py/mm-startseam.py`.
+
+- **Listing order changes nothing; the strut's direction does.** Drawn from the other node, 45 of the sweep's 64 misses
+  come out as ours and 34 of its 414 hits change; listed in reverse, none. The misses are where the strut starts at
+  the smaller mouth (mm45-0: drawn from its 4-point end, long stretches of misses; from its 5-point end, a few).
+- **So Rhino joins it as a tube's last band**, the start mouth playing the ring: angles measured from Rhino's own first
+  point of the start mouth (Round 14's `rhinoStarts`, now in the engine for hull and lune nodes), which counts as a full
+  turn. Where the strut starts at the smaller hull or lune mouth: 115 against our 96 and 115 against 95 (the sweep, both
+  pairs drawn from the 4-point end), 228 against 199 (the reversed copies), the lattice 116 against 114. Where it starts
+  at the larger mouth the leftover stays nearer in angle (seams at either mouth's start: worse, 204–215 against 223 and
+  227), as in a first band. From a pole node's mouth Rhino's first point is set inside Rhino (Round 15): no seam there.
+- In hippo-pipe: nodes keep Rhino's first point of each vein's mouth (`starts`); the band takes the point to measure
+  from (`seamAt`): the ring's start for a last band from a ring, the start mouth's first point for a strut with no ring
+  from the smaller mouth. Fixtures `strut-seam` (twistmm mm45-1 42°), `strut-seam2` (twistmm2 mm54-0 12°, drawn from the
+  far node); the test fails without the rule.
+- Scores: random 581, sweep 1,296, the tree, the twist sets unchanged; grown faces 403,137 → 403,139; short struts
+  (twistmm and twistmm2, 8 ρ cap on) 819 → 854 of 1,920 exact; the lattice 6,113 → 6,117 of 6,222 faces.
+- Still open: struts drawn from the larger mouth (about 6 % miss, as first bands do), loops next to a bend, the tree's
+  band.

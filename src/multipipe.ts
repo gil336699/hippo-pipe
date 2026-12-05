@@ -64,7 +64,8 @@ const azimuth = (t: V3, v: V3) => { const e1 = perp(t), e2 = cross(t, e1); retur
 // A node's points (relative to the node) and, for each vein leaving it, its mouth: point indices in order
 // anticlockwise round the vein's way out.
 // faces: the node's own faces (a cube's sides no vein leaves through), as point indices.
-type Node = { pts: V3[]; mouths: number[][]; kind?: string; faces?: number[][] }
+// starts: for each vein, the index in its mouth of Rhino's own first point of it (hull and lune nodes).
+type Node = { pts: V3[]; mouths: number[][]; kind?: string; faces?: number[][]; starts?: number[] }
 
 // n: for two veins running straight on through each other, the seam goes square to them, turned a quarter round n
 // from a (the gap's own side).
@@ -204,6 +205,25 @@ function hullNode(D: V3[], rho: number, fuse = true): Node {
       cl.splice(hi, 1)
     }
   }
+  // Rhino's own first point of each vein's mouth (where its walk round the vein starts; Round 14): at the edge to the
+  // vein's lowest-numbered neighbour w, lo and hi its ends, the corner of the face holding lo -> hi for the vein lo; for
+  // hi, the edge's side point if it takes one, else that corner when the side point would lie within ρ of it (before
+  // fusing), else the other face's corner. cornerPt(face) and sidePt(edge key) give point indices.
+  const rhinoStarts = (cornerPt: (f: number) => number, sidePt: (key: string) => number | undefined, mouths: number[][]) => D.map((_, v) => {
+    const nbs = faces.flatMap(({ f }) => (f.includes(v) ? f.filter(x => x !== v) : []))
+    if (!nbs.length) return 0
+    const w = Math.min(...nbs), lo = Math.min(v, w), hi = Math.max(v, w), key = `${lo},${hi}`
+    const has = (f: number[], a: number, b: number) => [0, 1, 2].some(t => f[t] === a && f[(t + 1) % 3] === b)
+    const F1 = faces.findIndex(({ f }) => has(f, lo, hi)), F2 = faces.findIndex(({ f }) => has(f, hi, lo))
+    if (F1 < 0 || F2 < 0) return 0
+    let pt = cornerPt(F1)
+    if (v === hi) {
+      const sp = sidePt(key)
+      if (sp !== undefined) pt = sp
+      else if (len(sub(sidePoint(D[lo], D[hi], base[F1], base[F2], rho), base[F1])) > rho) pt = cornerPt(F2)
+    }
+    return Math.max(0, mouths[v].indexOf(pt))
+  })
   // The hull's two faces on either side of the edge between veins i and j: their corners as they were before fusing.
   const unfused = (i: number, j: number) => faces.map(({ f }, q) => (f.includes(i) && f.includes(j) ? base[q] : null)).filter((p): p is V3 => p !== null)
   // Fused into two poles shared by every vein (a lune): the poles where fusing put them, and between each two veins
@@ -211,7 +231,12 @@ function hullNode(D: V3[], rho: number, fuse = true): Node {
   if (cl.length === 2 && cl.every(c => c.s.size === k)) {
     const n = unit(sub(cl[0].p, cl[1].p))
     const seam = (i: number, j: number) => { const ab = unfused(i, j); return ab.length === 2 ? sidePoint(D[i], D[j], ab[0], ab[1], rho) : flatSeam(D[i], D[j], n, rho) }
-    return { ...poleNode(D, n, 0, rho, { poles: [cl[0].p, cl[1].p], seam }), kind: 'lune' }
+    const node = poleNode(D, n, 0, rho, { poles: [cl[0].p, cl[1].p], seam })
+    // Its points: the two poles (corners cl[0], cl[1]), then a seam for each two veins next to each other round n.
+    const order = D.map((_, i) => i).sort((p, q) => azimuth(n, D[p]) - azimuth(n, D[q])), seamOf = new Map<string, number>()
+    order.forEach((i, q) => { const j = order[(q + 1) % order.length]; seamOf.set(i < j ? `${i},${j}` : `${j},${i}`, 2 + q) })
+    const pole = (f: number) => (cl[0].faces.includes(f) ? 0 : 1)
+    return { ...node, kind: 'lune', starts: rhinoStarts(pole, key => seamOf.get(key), node.mouths) }
   }
   const pts: V3[] = cl.map(c => c.p)
   const clusterOf = new Map<number, number>()
@@ -274,7 +299,7 @@ function hullNode(D: V3[], rho: number, fuse = true): Node {
   for (const key of split) { const s = sides.get(key)!; pts.push(sidePoint(D[s.i], D[s.j], s.A0, s.B0, rho)); sideAt.set(key, pts.length - 1) }
   // Mouths: the corners round each vein with the side points between them.
   const mouths = ring.map((cs, i) => cs.flatMap((c, t) => (sideAt.has(ringEdges[i][t]) ? [c, sideAt.get(ringEdges[i][t])!] : [c])))
-  return { pts, mouths, kind: fuse ? 'hull' : 'hull-unfused' }
+  return { pts, mouths, kind: fuse ? 'hull' : 'hull-unfused', starts: rhinoStarts(f => clusterOf.get(f)!, key => sideAt.get(key), mouths) }
 }
 
 // CubeFit: a node whose veins each leave through their own face of a cube. The cube's frame starts from the veins most
@@ -413,7 +438,7 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
   const P = (p: V3) => { positions.push(p[0], p[1], p[2]); return positions.length / 3 - 1 }
   const pt = (i: number): V3 => [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]]
   // Each node's points, and the mouth (point ids) it gives each of its veins, keyed by the neighbour.
-  const mouthOf = new Map<string, number[]>()
+  const mouthOf = new Map<string, number[]>(), startOf = new Map<string, number>()
   let nodes = 0
   for (let v = 0; v < V; v++) {
     if (!isNode(v)) continue
@@ -421,7 +446,7 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
     const D = nb[v].map(w => unit(sub(X[w], X[v])))
     const node = (cubeFit > 0 && cubeNode(D, 1.5 * R[v], cubeFit)) || nodeOf(D, R[v])
     const id = node.pts.map(p => P(add(X[v], p)))
-    nb[v].forEach((w, i) => mouthOf.set(`${v}>${w}`, node.mouths[i].map(q => id[q])))
+    nb[v].forEach((w, i) => { mouthOf.set(`${v}>${w}`, node.mouths[i].map(q => id[q])); if (node.starts) startOf.set(`${v}>${w}`, node.starts[i]) })
     for (const f of node.faces ?? []) faces.push(f.map(q => id[q]))
   }
   // Runs: from a node or a tip along points of two veins (not nodes) to a node or a tip.
@@ -443,10 +468,10 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
       runs.push(!isNode(v) && isNode(run[run.length - 1]) ? run.reverse() : run)
     }
   }
-  // A band from ring a to ring b (b ahead), both anticlockwise round the way along; last: a tube's last band, from its
-  // last ring into its end node's mouth; straight: that tube runs between two nodes with no bend.
+  // A band from ring a to ring b (b ahead), both anticlockwise round the way along; seamAt: in a band into a tube's end
+  // mouth from fewer points, the index in a of Rhino's own first point of them (see below).
   let triangles = 0
-  const band = (a: number[], b: number[], axis?: { c: V3; t: V3 }, last = false, straight = false) => {
+  const band = (a: number[], b: number[], axis?: { c: V3; t: V3 }, seamAt?: number) => {
     const ca = axis?.c ?? centroid(a), cb = axis?.c ?? centroid(b), t = axis?.t ?? unit(sub(cb, ca))
     const az = (i: number, c: V3) => azimuth(t, sub(pt(i), c))
     const m = a.length, n = b.length
@@ -464,11 +489,12 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
     }
     // Rings of different counts, as Rhino joins them: the smaller's points matched to as many of the larger's, in order
     // round the tube, at the least total angle; each point left over joins the nearer, in angle, of its two neighbours'
-    // matches, and two in a row on one point make a triangle. In a tube's last band the angles are measured from
-    // Rhino's first point of the ring, which counts as a full turn round (not wrapped): a point just past it always
-    // joins the next. Rhino starts a ring at a bend opposite the bend (our point m/2), and the rings after it carry that
-    // on; a tube between two nodes with no bend starts one point back from the phase pair's (our point m − 1), when
-    // that pair is the only one.
+    // matches, and two in a row on one point make a triangle. Into a tube's end mouth from fewer points the angles are
+    // measured from Rhino's first point of those fewer points, which counts as a full turn round (not wrapped): a point
+    // just past it always joins the next. From a ring, that is the ring's start: opposite the bend at a ring at a bend
+    // (our point m/2), carried on to the rings after it, and one point back from the phase pair's on a tube between two
+    // nodes with no bend (our point m − 1), when that pair is the only one. From the start node's mouth straight into
+    // the end node's (a strut too short for a ring), it is Rhino's first point of the start mouth (Round 21).
     const aBig = m > n, P = aBig ? a : b, Q = aBig ? b : a, cP = aBig ? ca : cb, cQ = aBig ? cb : ca
     const N = P.length, M = Q.length, pa = P.map(x => az(x, cP)), qa = Q.map(x => az(x, cQ))
     const ang = (i: number, k: number) => Math.abs(Math.atan2(Math.sin(qa[k] - pa[i]), Math.cos(qa[k] - pa[i])))
@@ -483,8 +509,8 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
     const match = new Array<number>(N).fill(-1)
     best.forEach((i, k) => (match[i] = k))
     let gap = ang
-    if (last && !aBig) {
-      const ref = straight ? M - 1 : Math.floor(M / 2), tau = 2 * Math.PI, from = (x: number) => (((x - qa[ref]) % tau) + tau) % tau
+    if (seamAt !== undefined && !aBig) {
+      const ref = seamAt, tau = 2 * Math.PI, from = (x: number) => (((x - qa[ref]) % tau) + tau) % tau
       const up = pa.map(from), uq = qa.map((x, k) => (k === ref ? tau : from(x)))
       gap = (i, k) => Math.abs(up[i] - uq[k])
     }
@@ -686,7 +712,9 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
     // Where two pairs tie exactly (a symmetric node), Rhino's pick between them, and so its ring start, is settled by
     // rounding (the tree's tubes, Round 18): there the seam stays at our point m/2.
     const straight = !!mA && !!mB && !tied && !st.some(s => s.bend)
-    for (let q = 0; q + 1 < seq.length; q++) band(seq[q], seq[q + 1], mA && q === 0 ? axes[0] : mB && q === seq.length - 2 ? { c: X[v1], t: axes[axes.length - 1].t } : undefined, q > 0 && !!mB && q === seq.length - 2, straight)
+    // A pole node's own first point is settled inside Rhino (Round 15): with no ring, no seam from a pole node's mouth.
+    const seamAt = (q: number) => (q > 0 && mB && q === seq.length - 2 ? (straight ? m - 1 : Math.floor(m / 2)) : q === 0 && seq.length === 2 && mA && mB ? startOf.get(`${v0}>${run[1]}`) : undefined)
+    for (let q = 0; q + 1 < seq.length; q++) band(seq[q], seq[q + 1], mA && q === 0 ? axes[0] : mB && q === seq.length - 2 ? { c: X[v1], t: axes[axes.length - 1].t } : undefined, seamAt(q))
     // Tips.
     for (const [isTip, rg, tip, out] of [[!mA, rings[0], X[v0], -1], [!mB, rings[rings.length - 1], X[v1], 1]] as const) {
       if (!isTip || !rg || caps === 'none') continue

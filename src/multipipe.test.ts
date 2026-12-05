@@ -69,6 +69,10 @@ describe('MultiPipe as Rhino builds it', () => {
     exact('seam-straight')
     exact('seam-straight5')
   })
+  it('joins a strut too short for a ring as a last band from the start mouth’s first point, when that mouth is the smaller', () => {
+    exact('strut-seam')
+    exact('strut-seam2')
+  })
   it('turns the rings between two nodes along the pair of mouth points nearest each other seen along the tube, as Rhino does', () => {
     exact('pair-along')
     exact('pair-along2')
