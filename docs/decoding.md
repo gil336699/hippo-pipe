@@ -501,3 +501,36 @@ of the 600 random forks (`local/probe/mouth-start.ts`, `local/py/mouthedge.py`, 
   (`jit2`), no single feature of the fill that would follow (the widest gap left, the fill side's distance to its
   corners, its edge's length, the fusion's distance, the number of candidates) splits made from refused better than
   65 of 79 (57 by always guessing made). Fill data now logged with each refusal (VLOG `fill`).
+
+## Round 15 (2026-12-04): which pole a 3-vein node starts at, and the ring start in ties
+
+Gil: "Yes, run it" (3-vein nodes in all six vein orders). Rhino runs in `local/rh/pole3` (the 100 random 3-vein forks,
+each in 6 vein orders, curves reversed one at a time and all together, mirrored, turned 3 ways, moved: 2,800 runs),
+`pole3b` (20 nodes moved by 1e-12 to 100: 640), `pole3c` (5 nodes moved along 6 rays, 0.1 to 1000 in 120 steps:
+3,605). Read with `local/probe/pole3.ts` (Rhino's own first face of each mouth band, not ours; `SET=pole3b`...).
+Ring starts in ties: `local/probe/tie-pick.ts` (8,587 tubes from a 3-vein node, tree and grown networks),
+`tube-poles.ts`.
+
+- **One list per vein, from the node's pole P.** Every vein's mouth list starts at the same pole P (2,800 of 2,800
+  runs); a curve that ends at the node walks the same list backwards (starts one point after P and ends at P: 1,200 of
+  1,200 reversed veins). Reversing one curve changes nothing at the other veins.
+- **Which pole is P: decided inside Rhino, at a near-tie that reads absolute position.** Mirroring keeps P (600 of
+  600, so not a handedness rule). Vein order changes it (swapping veins 1 and 2 keeps 78 %, any order that moves vein
+  0 keeps 40 %), so do turns (45–56 % kept) and moves: 15 % of nodes flip when moved by 1e-12 (always the same few,
+  the rest never), and for the others P holds up to about 1.5 units from the world origin, flickers between steps 8 %
+  apart from about 2 to 30, and is mostly the other pole beyond. The two poles are exactly as far from the node in
+  Rhino's own numbers, P is the lower-numbered vertex half the time, and it isn't the pole nearer the world origin
+  (153 of 300). Not reproducible from outside short of Rhino's exact arithmetic.
+- **What sets the faces is the ring start, and that comes from the phase pair.** Rhino's ring starts half a turn from
+  the bisector of the pair closest in angle (6,529 of 6,816 tubes between two 3-vein nodes with no tie; 318 of 329 into
+  hull and lune nodes). Two-way ties: the pair closer in space, as ours (352 of 381). Four-way ties are exact (flat
+  nodes, both mouths square round the tube, at any angle 0–45°): Rhino's pick falls on all four pairs (538, 175, 156,
+  184 by distance rank), with no order in Rhino's own numbering, distance or exact angle; but between two 3-vein nodes
+  every band is 4 to 4 and turns by least distance, so the ring start there changes no face.
+- **The tree's band** is the last band (ring of 4 into a 6-point hull mouth) of tube 2.039,−4.822,23.583 →
+  7.431,−8.096,29.306, a two-way tie whose two pairs face opposite ways. In all four such tubes of the tree (pole node to
+  a 4-vein hull node, two-way tie) Rhino's ring sits a quarter turn from both pairs. The raw mean of the two tied
+  phases gives 18 of the 25 two-way misses but breaks 343 of the 352 hits; nothing found tells them apart.
+- Ruled out for the ring start's misses (4 % with no tie): near-ties at a looser tolerance (Rhino's pick is up to 43°
+  worse in angle), the ring point joined to P (a mouth point's rung goes to either ring point beside it).
+- Engine unchanged.
