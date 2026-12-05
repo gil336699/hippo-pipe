@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Rings between two nodes turn as Rhino turns them.** A tube's rings take their turn from a pair of mouth points,
+  one at each end; that was the pair closest in angle round the tube. Rhino takes the pair nearest each other seen
+  along the tube: a node's pole sits nearer its vein than a seam, so two poles a degree farther round can be the nearer
+  pair. Two 3-vein nodes turned against each other in 3° steps: 148 → 240 of 240 exactly as Rhino's; a Voronoi lattice
+  from Remesh Studio: 5,644 → 5,654 of Rhino's 5,667 points. Grown networks, random forks and the sweep are unchanged.
+
+- **A straight tube's last band is joined as Rhino joins it.** In a tube's last band (a ring into a node's mouth of
+  more points) Rhino measures angles from its ring's first point. After a bend that is our point m/2, as before; on a
+  straight tube between two nodes Rhino starts one point back from the phase pair's, and now so do we. Straight tubes
+  into an uneven 6-point mouth: 57 → 120 of 120; rings of 5 into 6: 149 → 239 of 240; the Voronoi lattice's faces
+  6,092 → 6,113 of 6,222. Where two pairs tie exactly (a symmetric node), Rhino's pick between them is settled by
+  rounding, and the seam stays where it was.
+
 ## 1.2.0 2026-12-04
 
 - **Rings of the same count are joined at the turn Rhino takes.** A band joins two rings (or a mouth and a ring) point

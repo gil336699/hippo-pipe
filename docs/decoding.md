@@ -586,3 +586,47 @@ direction from the next ring-to-ring band's walk, its ring start, our predicted 
   start, either way round (291–316, never better). In the three that flip, the leftover joins the point before it in
   Rhino's clockwise walk, or the one after when it is the start itself; as a rule for all it gets 164 of 335.
 - Engine unchanged. `local/py/greedy-walk.py`, `leftover-walk.py`, `leftover-axis.py`, `tie-order.py`.
+
+## Round 18 (2026-12-04): where Rhino starts a ring, and the pair seen along the tube
+
+Gil: "Keep decoding". Rhino: `local/rh/twist` (two nodes 8 apart on a straight tube along x, the far node's other veins
+turned 0–357°: 3-vein to 3-vein, a flat 3-vein node to a 4-vein node's regular 6-point mouth, a bent 3-vein node to it
+and to an uneven one; each curve drawn from either end: 960 runs; `make.py`), `twist2` (the same turned off the world
+axes, and tilted 0.001 rad: 1,200), `twist56` (two 4-vein nodes, a ring of 5 into a 6-point mouth: 240;
+`local/probe/twist56-make.ts`), `vor` (Remesh Studio's Voronoi box lattice, test-fixtures/multipipe-voronoi-box.json,
+Veins sizes, no caps: its first Rhino run). Probes `local/probe/ring-ref.ts` (tubes between two nodes: both mouths'
+angles and Rhino's ring start against our phase), `ring-all.ts` (every ring: Rhino's start, from the walk of the band
+leaving it, against the ring's kind, and the ring point its mouth's start joins), `pair-cmp.ts`, `pair-dbg.ts`,
+`twist-rings.ts`, `tree-facediff.ts`; scorers `score-twist.ts`, `score-tree.ts`, `score-segs.ts`.
+
+- **Rhino's ring start follows the ring's kind, not the phase pair.** Of 61,481 rings in the grown networks and the tree:
+  a ring at a bend starts opposite the bend (our point m/2: 55,003 of 55,017); a ring carried on with no bend keeps the
+  start of the ring before (180 of 180); a tube's first ring toward a tip starts at the ring point its mouth's start
+  joins (1,179 of 1,179; a pole node's mouth starts at P, Round 15); a node's loop next to a bend follows nothing tried
+  (spread evenly against our point 0, the mouth's start and the bent ring beside it: 657, 705, 610, 741). So Round 15's
+  "half a turn from the phase pair's bisector in 96 %" was the bend rule (those tubes' first rings sit at bends), and
+  its 4 % the loops.
+- **Between two nodes with no bend, one point back from the phase pair's** (our point m − 1): 498 of 498 untied tubes in
+  `twist` (rings of 4), turned off the axes the same, and rings of 5 too (below). Where two pairs tie exactly (a flat
+  3-vein node's square mouth into a symmetric fork's 6-point mouth, as in every such tube of the tree), Rhino's pick
+  between them flips back and forth along the turn sweep and changes when the whole piece is turned, the same for both
+  curve directions, and is the pair through the node's start pole about half the time: settled by rounding inside
+  Rhino. The tree's band is in such a tube (Rhino's start our point 1, the other pair's), so it stays.
+- **The phase pair is the pair nearest each other seen along the tube**, not closest in angle: a pole sits nearer its
+  vein than a seam (0.667 against 0.75 here), so two poles a degree farther round can be the nearer pair. Two 3-vein
+  nodes turned against each other: closest in angle 148 of 240 (misses at 9–45°, 135–162°, 198–225°, 315–351°),
+  nearest seen along the tube 240 of 240. Ties within 1e-6 (the tree's inputs have 5 decimals and its symmetric pairs
+  come out 1.7e-7 apart; at 1e-9 the tree loses 1,476 of its 65,256 points), then the closest in angle within 1e-4 rad,
+  then in space. The single segment with one loop in its middle keeps its own rule (within 1e-9, then the closest in
+  angle): folding it in costs the tree 72 faces.
+- **A straight tube's last band** (ring into a node's mouth of more points) measured from point m − 1 where the pair is
+  the only one: uneven 6-point mouths 57 → 120 of 120, rings of 5 into 6 149 → 239 of 240. Taking m − 1 at exact ties
+  too gets 52 more of the synthetic ties (it is Rhino's start whenever Rhino picks our pair) but 2 more wrong faces in
+  the tree's band, so at ties the seam stays at m/2.
+- Both in hippo-pipe (`src/multipipe.ts`), fixtures `pair-along` (twist sq 9°), `pair-along2` (sq 150°, drawn from the
+  far node), `seam-straight` (hexa 12°), `seam-straight5` (h56-1 6°); each test fails without its fix.
+- Scores: random 581, sweep 1,296, grown faces 403,137 of 403,563 (99.894 %), the tree's sweep runs 65,256 points and
+  67,896 faces, nudged 358, turned 100, vein orders 607: all unchanged. `twist` 680 → 871 of 960, `twist2` 827 → 1,110
+  of 1,200, `twist56` 149 → 239 of 240; the Voronoi lattice 5,644 → 5,654 of 5,667 points, 6,092 → 6,113 of 6,222 faces.
+- Still open: the Voronoi lattice's other 13 points and 109 faces (straight struts between 4-vein forks, the case Remesh
+  Studio builds), loops next to a bend, and the tree's band (rounding).

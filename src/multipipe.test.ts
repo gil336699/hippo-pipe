@@ -65,6 +65,14 @@ describe('MultiPipe as Rhino builds it', () => {
     exact('last-seam')
     exact('last-seam2')
   })
+  it('measures a straight tube’s last band from ring point m − 1, where Rhino starts a ring with no bend before it', () => {
+    exact('seam-straight')
+    exact('seam-straight5')
+  })
+  it('turns the rings between two nodes along the pair of mouth points nearest each other seen along the tube, as Rhino does', () => {
+    exact('pair-along')
+    exact('pair-along2')
+  })
   it('keeps a side point next to a fused corner as Rhino does, only when that corner’s face runs clockwise in the veins’ order', () => {
     exact('split-fused-order')
     exact('split-fused-out')

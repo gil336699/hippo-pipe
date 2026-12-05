@@ -444,9 +444,9 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
     }
   }
   // A band from ring a to ring b (b ahead), both anticlockwise round the way along; last: a tube's last band, from its
-  // last ring into its end node's mouth.
+  // last ring into its end node's mouth; straight: that tube runs between two nodes with no bend.
   let triangles = 0
-  const band = (a: number[], b: number[], axis?: { c: V3; t: V3 }, last = false) => {
+  const band = (a: number[], b: number[], axis?: { c: V3; t: V3 }, last = false, straight = false) => {
     const ca = axis?.c ?? centroid(a), cb = axis?.c ?? centroid(b), t = axis?.t ?? unit(sub(cb, ca))
     const az = (i: number, c: V3) => azimuth(t, sub(pt(i), c))
     const m = a.length, n = b.length
@@ -464,8 +464,11 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
     }
     // Rings of different counts, as Rhino joins them: the smaller's points matched to as many of the larger's, in order
     // round the tube, at the least total angle; each point left over joins the nearer, in angle, of its two neighbours'
-    // matches, and two in a row on one point make a triangle. In a tube's last band the angles are measured from the
-    // ring's point m/2, which counts as a full turn round (not wrapped): a point just past it always joins the next.
+    // matches, and two in a row on one point make a triangle. In a tube's last band the angles are measured from
+    // Rhino's first point of the ring, which counts as a full turn round (not wrapped): a point just past it always
+    // joins the next. Rhino starts a ring at a bend opposite the bend (our point m/2), and the rings after it carry that
+    // on; a tube between two nodes with no bend starts one point back from the phase pair's (our point m − 1), when
+    // that pair is the only one.
     const aBig = m > n, P = aBig ? a : b, Q = aBig ? b : a, cP = aBig ? ca : cb, cQ = aBig ? cb : ca
     const N = P.length, M = Q.length, pa = P.map(x => az(x, cP)), qa = Q.map(x => az(x, cQ))
     const ang = (i: number, k: number) => Math.abs(Math.atan2(Math.sin(qa[k] - pa[i]), Math.cos(qa[k] - pa[i])))
@@ -481,7 +484,7 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
     best.forEach((i, k) => (match[i] = k))
     let gap = ang
     if (last && !aBig) {
-      const ref = Math.floor(M / 2), tau = 2 * Math.PI, from = (x: number) => (((x - qa[ref]) % tau) + tau) % tau
+      const ref = straight ? M - 1 : Math.floor(M / 2), tau = 2 * Math.PI, from = (x: number) => (((x - qa[ref]) % tau) + tau) % tau
       const up = pa.map(from), uq = qa.map((x, k) => (k === ref ? tau : from(x)))
       gap = (i, k) => Math.abs(up[i] - uq[k])
     }
@@ -616,31 +619,35 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
     })
     const frames = carried.slice(mA ? 1 : 0, (mA ? 1 : 0) + st.length)
     // The rings' turn, the same all along (in those frames), from the mouths measured round their own veins:
-    //  - between two nodes, along the sum of the radial vectors of the two points, one a mouth, closest in angle round
-    //    the tube (a tie to the pair closest in space). Here closest in angle, not as seen along the tube as a loop's
-    //    pair below: that way the tree's 4-vein forks differ from Rhino's;
+    //  - between two nodes, along the sum of the radial vectors of the two points, one a mouth, nearest each other
+    //    seen along the tube (below);
     //  - from a node to a tip, the mean of the mouth's points' angles, each less its place round the ring.
     const step = (2 * Math.PI) / m, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
     const polar = (i: number, q: number) => {
       const s = axes[q], d = sub(pt(i), s.c), e2 = cross(s.t, carried[q]), x = dot(d, carried[q]), y = dot(d, e2)
       return { a: Math.atan2(y, x), r: Math.hypot(x, y) }
     }
-    let phase = 0
+    let phase = 0, tied = false
     if (mA && mB) {
       const pairs: { d: number; gap: number; a: number; ra: number; b: number; rb: number }[] = []
       for (const i of mA) for (const j of mB) {
         const pa = polar(i, 0), pb = polar(j, axes.length - 1)
         pairs.push({ d: Math.abs(wrap(pb.a - pa.a)), gap: len(sub(pt(i), pt(j))), a: pa.a, ra: pa.r, b: pa.a + wrap(pb.a - pa.a), rb: pb.r })
       }
-      // The pair closest in angle, ties within 1e-4 rad (a symmetric node's mouths tie, short of rounding) to the pair
-      // closest in space. A single segment with one loop in its middle (both loops wouldn't fit) takes, like a loop
-      // next to a ring, the pair nearest each other seen along the tube.
-      const dMin = Math.min(...pairs.map(q => q.d))
+      // The pair nearest each other seen along the tube (in the plane square to it): a pole sits nearer its vein than a
+      // seam, so a pole pair a degree farther round in angle can be the nearer (two 3-vein nodes turned against each
+      // other: 240 of 240, closest in angle 148). Ties within 1e-6 (a symmetric node's mouths tie, short of rounding:
+      // the tree's points come out 1e-7 apart) to the closest in angle, within 1e-4 rad, then the closest in space. A
+      // single segment with one loop in its middle (both loops wouldn't fit) takes, like a loop next to a ring, the
+      // nearest seen along the tube within 1e-9, then the closest in angle.
       const flat = (q: { d: number; ra: number; rb: number }) => Math.sqrt(Math.max(0, q.ra * q.ra + q.rb * q.rb - 2 * q.ra * q.rb * Math.cos(q.d)))
       const fMin = Math.min(...pairs.map(flat))
+      const along = pairs.filter(q => flat(q) <= fMin + 1e-6), aMin = Math.min(...along.map(q => q.d))
+      const cands = along.filter(q => q.d <= aMin + 1e-4)
+      tied = cands.length > 1
       const best = run.length === 2 && sA !== null && sB === null
         ? pairs.filter(q => flat(q) <= fMin + 1e-9).sort((x, y) => x.d - y.d || x.gap - y.gap)[0]
-        : pairs.filter(q => q.d <= dMin + 1e-4).sort((x, y) => x.gap - y.gap)[0]
+        : cands.sort((x, y) => x.gap - y.gap)[0]
       phase = Math.atan2(best.ra * Math.sin(best.a) + best.rb * Math.sin(best.b), best.ra * Math.cos(best.a) + best.rb * Math.cos(best.b))
     } else if (mA || mB) {
       const q = mA ? 0 : axes.length - 1, angles = (mA ?? mB)!.map(i => polar(i, q).a).sort((x, y) => x - y)
@@ -676,7 +683,10 @@ export function multiPipeCage(segs: Float64Array, options: MultiPipeOptions = {}
     seq.push(...rings)
     if (mB) seq.push([...mB].reverse())
     // A mouth's band is measured round its node's own vein.
-    for (let q = 0; q + 1 < seq.length; q++) band(seq[q], seq[q + 1], mA && q === 0 ? axes[0] : mB && q === seq.length - 2 ? { c: X[v1], t: axes[axes.length - 1].t } : undefined, q > 0 && !!mB && q === seq.length - 2)
+    // Where two pairs tie exactly (a symmetric node), Rhino's pick between them, and so its ring start, is settled by
+    // rounding (the tree's tubes, Round 18): there the seam stays at our point m/2.
+    const straight = !!mA && !!mB && !tied && !st.some(s => s.bend)
+    for (let q = 0; q + 1 < seq.length; q++) band(seq[q], seq[q + 1], mA && q === 0 ? axes[0] : mB && q === seq.length - 2 ? { c: X[v1], t: axes[axes.length - 1].t } : undefined, q > 0 && !!mB && q === seq.length - 2, straight)
     // Tips.
     for (const [isTip, rg, tip, out] of [[!mA, rings[0], X[v0], -1], [!mB, rings[rings.length - 1], X[v1], 1]] as const) {
       if (!isTip || !rg || caps === 'none') continue
