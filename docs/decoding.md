@@ -630,3 +630,35 @@ leaving it, against the ring's kind, and the ring point its mouth's start joins)
   of 1,200, `twist56` 149 → 239 of 240; the Voronoi lattice 5,644 → 5,654 of 5,667 points, 6,092 → 6,113 of 6,222 faces.
 - Still open: the Voronoi lattice's other 13 points and 109 faces (straight struts between 4-vein forks, the case Remesh
   Studio builds), loops next to a bend, and the tree's band (rounding).
+
+## Round 19 (2026-12-05): the Voronoi lattice's last misses
+
+Gil: "Yes, decode them" (the 13 points and 109 faces of Remesh Studio's Voronoi box lattice, `local/rh/vor`, that
+hippo-pipe 1.3.0 still gets wrong). The probe copy (`local/mpx/multipipe-src.ts`) now has 1.3.0's rules behind switches
+(`PHASE: 'flat2'`, `FTOL: 1e-6`, `SEAM: 'unique'`) and matches the engine face for face on the lattice and the grown
+networks with `BAND: 'dist'` (earlier probes ran `BAND: 'abs'`, which only matters for faces). Probes
+`local/probe/vor-miss.ts` (each missed point and face, put in its band), `vor-bands.ts` (every unequal band of a set:
+Rhino's join against ours; `SET=`, `REACH=`), `vor-sides.ts`, `vor-side-err.ts`, `err-mag.ts`, `f32.ts`, `f32-kind.ts`,
+`twistmm-make.ts`, `twistmm-look.ts`; `local/py/mm-*.py`. Rhino: `local/rh/vor1` (the lattice with one size everywhere:
+the same errors), `twistmm` (two 4-vein nodes on a strut 1.2–2.7 long with no ring, the far node's other veins turned
+0–357° in 3° steps, mouths of 4 and 5 points both ways round: 4 pairs, 480 runs).
+
+- **The 8 ρ cap**: 4 of the points and 18 of the faces are our deliberate cap (Rhino's seams and side points 27 to 41 mm
+  out); lifted, the lattice's 0.1 mm seams match too, leaving 9 points and 91 faces.
+- **Rhino builds its nodes in single precision.** Every node point Rhino makes (hull corners, poles, seams, side points)
+  is a single-precision value in all three coordinates (the lattice's 3,109 of 3,109, bean200's 987 of 987), its ring
+  points mostly not. Our points' distance to Rhino's grows with distance from the world origin in every set (about
+  1e-7 mm near it, 2e-6 mm past 32 mm: one float step), and rounding our node points to single precision (at the end,
+  as node position plus offset, or from rounded veins) makes only 12 % of them Rhino's exactly: Rhino works in single
+  precision from the start. A side point far out (4 to 32 ρ, two veins nearly side by side) magnifies that to 0.0001 to
+  0.005 mm: the 9 points left. Not reproducible bit for bit; the 1e-4 tolerance stays.
+- **A mouth joined straight to a mouth** (a strut too short for a ring, common in a lattice): 265 of 285 (cap lifted),
+  the twist runs 414 of 478. In 17 of the lattice's 20 misses a single leftover joins the other neighbour; the matching
+  (least total angle) is Rhino's. They are not near-ties (margins up to 47°). In the turn sweeps Rhino's choice switches
+  some 15–20° before ours, in stretches. Ruled out: angles round the strut, each node's own axis or the mouths'
+  centroids (186–262); distance in 3D or seen along the tube (94–262); whole-band costs over every in-order join
+  (2–263); seams at either mouth's Rhino start, either way round, and the last band's seam at the smaller mouth's start
+  (207–256); a ring imagined at the phase (165); one mouth turned by the phase pair's twist (220–367); seams at the pair's
+  own points (no change); a greedy walk from the phase pair (256–417). Misses are no more frequent where the pair's
+  twist is small (17 % against 12 %).
+- Engine unchanged (hippo-pipe 1.3.0). Still open: the mouth-to-mouth leftovers, loops next to a bend, the tree's band.
